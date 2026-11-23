@@ -183,26 +183,24 @@
     <div class="card">
       <div class="card-header">
         <h3>Estatísticas</h3>
-                <select id="glu-period" class="select-small">
+        <select id="glu-period" class="select-small">
           <option value="7">Últimos 7 dias</option>
           <option value="14">Últimos 14 dias</option>
           <option value="30" selected>Últimos 30 dias</option>
           <option value="90">Últimos 90 dias</option>
         </select>
-
       </div>
       <div class="stat-grid" id="glu-stats"></div>
     </div>
 
     <div class="card">
       <div class="card-header">
-        <h3>Tendência        <select id="glu-chart-period" class="select-small">
+        <h3>Tendência</h3>
+        <select id="glu-chart-period" class="select-small">
           <option value="7">7 dias</option>
           <option value="15">15 dias</option>
           <option value="30" selected>30 dias</option>
           <option value="90">90 dias</option>
-        </select>
-
         </select>
       </div>
       <canvas id="glu-chart" class="chart-canvas" width="600" height="260" aria-label="Gráfico de tendência de glicose"></canvas>
@@ -270,14 +268,12 @@
             <input type="checkbox" id="med-active" checked>
             <span>Ativa (aparece nas próximas doses)</span>
           </label>
-              <div class="period-btn-group">
-        <button type="button" class="btn btn-small btn-secondary" id="btn7d">7 dias</button>
-        <button type="button" class="btn btn-small btn-secondary" id="btn15d">15 dias</button>
-        <button type="button" class="btn btn-small btn-primary" id="btn30d">30 dias</button>
-        <button type="button" class="btn btn-small btn-secondary" id="btn90d">90 dias</button>
-        <button type="button" class="btn btn-small btn-secondary" id="btnCustom">Personalizado</button>
-      </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Salvar medicação</button>
+      </form>
+    </div>
 
+    <div class="card">
       <h3>Próximas doses (ordenadas por horário)</h3>
       <div id="upcoming-doses" class="upcoming-list"></div>
       <p id="upcoming-empty" class="empty-msg hidden">Nenhuma medicação ativa com horário cadastrado.</p>
@@ -378,6 +374,7 @@
         <button type="button" class="btn btn-small btn-secondary" id="btn7d">7 dias</button>
         <button type="button" class="btn btn-small btn-secondary" id="btn15d">15 dias</button>
         <button type="button" class="btn btn-small btn-primary" id="btn30d">30 dias</button>
+        <button type="button" class="btn btn-small btn-secondary" id="btn90d">90 dias</button>
         <button type="button" class="btn btn-small btn-secondary" id="btnCustom">Personalizado</button>
       </div>
       <div id="datasCustom" class="period-custom-row hidden">
@@ -606,3 +603,5 @@
 <script src="app.js"></script>
 </body>
 </html>
+
+            
