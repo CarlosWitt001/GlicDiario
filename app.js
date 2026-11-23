@@ -1,7 +1,7 @@
 /* ============================================================
    GlicDiário - app.js
    100% local (localStorage), offline, tema claro/escuro,
-   gerador de PDF nativo em JS e compartilhamento WhatsApp.
+   gerador de PDF visual com gráfico e compartilhamento WhatsApp.
    ============================================================ */
 (function () {
   'use strict';
@@ -277,15 +277,38 @@
     }
     box.innerHTML =
       statBox('Média', st.avg, 'mg/dL') +
+      statBox('No alvo', st.inTargetPct + '%', st.count + ' registros', 'in-target') +
       statBox('Mínimo', st.min, 'mg/dL', 'hypo') +
       statBox('Máximo', st.max, 'mg/dL', 'hyper') +
-      statBox('No alvo', st.inTargetPct + '%', st.count + ' registros', 'in-target') +
       statBox('Hipo', st.hypo, 'ocorrências', 'hypo') +
       statBox('Hiper', st.hyper, 'ocorrências', 'hyper');
   }
 
   function statBox(label, value, sub, cls) {
-    return '<div class="stat-box ' + (cls || '') + '">' +
+    if (cls === 'in-target') {
+      var pct = parseInt(String(value).replace(/[^\d]/g, ''), 10) || 0;
+      pct = Math.max(0, Math.min(100, pct));
+      var r = 24;
+      var c = 2 * Math.PI * r;
+      var offset = c - (pct / 100) * c;
+      return '<div class="stat-box stat-box-3d in-target">' +
+        '<div class="stat-label">' + label + '</div>' +
+        '<div class="gauge-3d-wrap">' +
+          '<svg class="gauge-3d-svg" viewBox="0 0 64 64">' +
+            '<defs>' +
+              '<linearGradient id="glicRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">' +
+                '<stop offset="0%" stop-color="#34d399"/>' +
+                '<stop offset="100%" stop-color="#059669"/>' +
+              '</linearGradient>' +
+            '</defs>' +
+            '<circle class="gauge-track" cx="32" cy="32" r="' + r + '"/>' +
+            '<circle class="gauge-fill" cx="32" cy="32" r="' + r + '" stroke="url(#glicRingGrad)" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '"/>' +
+          '</svg>' +
+          '<div class="gauge-3d-val">' + pct + '%</div>' +
+        '</div>' +
+        '<div class="stat-sub">' + (sub || '') + '</div></div>';
+    }
+    return '<div class="stat-box stat-box-3d ' + (cls || '') + '">' +
       '<div class="stat-label">' + label + '</div>' +
       '<div class="stat-value">' + value + '</div>' +
       '<div class="stat-sub">' + (sub || '') + '</div></div>';
@@ -343,28 +366,26 @@
   }
 
   // ============================================================
-  //  GRÁFICO CANVAS 2D
+  //  GRÁFICO CANVAS 2D COM RELEVO 3D
   // ============================================================
-  function drawChart(canvasId, days) {
-    var canvas = document.getElementById(canvasId);
-    if (!canvas) return;
+  function renderChartOnCanvas(canvas, recs, days, isDark, forPdf) {
     var ctx = canvas.getContext('2d');
-    var dpr = window.devicePixelRatio || 1;
-    var cssW = canvas.clientWidth || 600;
-    var cssH = canvas.clientHeight || parseInt(canvas.getAttribute('height'), 10) || 240;
+    var dpr = forPdf ? 1 : (window.devicePixelRatio || 1);
+    var cssW = forPdf ? canvas.width : (canvas.clientWidth || 600);
+    var cssH = forPdf ? canvas.height : (canvas.clientHeight || parseInt(canvas.getAttribute('height'), 10) || 240);
     if (cssW < 50) return;
     canvas.width = cssW * dpr;
     canvas.height = cssH * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
 
-    var isDark = document.body.classList.contains('dark-mode');
-    var s = state.settings;
-    var from = daysAgo(days).getTime();
-    var recs = state.glucose.filter(function (g) { return new Date(g.ts).getTime() >= from; })
-      .sort(function (a, b) { return new Date(a.ts) - new Date(b.ts); });
+    if (forPdf) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, cssW, cssH);
+    }
 
-    var padL = 44, padR = 12, padT = 16, padB = 28;
+    var s = state.settings;
+    var padL = 44, padR = 16, padT = 18, padB = 28;
     var w = cssW - padL - padR, h = cssH - padT - padB;
 
     var yMax = 200;
@@ -382,7 +403,15 @@
     }
 
     var yLow = yPos(s.targetHigh), yHigh = yPos(s.targetLow);
-    ctx.fillStyle = isDark ? 'rgba(20, 184, 166, 0.16)' : 'rgba(187, 247, 208, 0.55)';
+    var bandGrad = ctx.createLinearGradient(0, yHigh, 0, yLow);
+    if (isDark) {
+      bandGrad.addColorStop(0, 'rgba(20, 184, 166, 0.22)');
+      bandGrad.addColorStop(1, 'rgba(20, 184, 166, 0.06)');
+    } else {
+      bandGrad.addColorStop(0, 'rgba(16, 185, 129, 0.22)');
+      bandGrad.addColorStop(1, 'rgba(187, 247, 208, 0.45)');
+    }
+    ctx.fillStyle = bandGrad;
     ctx.fillRect(padL, yHigh, w, Math.max(0, yLow - yHigh));
 
     ctx.strokeStyle = isDark ? '#334155' : '#e2e8f0';
@@ -411,7 +440,7 @@
     if (recs.length) {
       var t0 = new Date(recs[0].ts).getTime();
       var t1 = new Date(recs[recs.length - 1].ts).getTime();
-      var ticks = Math.min(5, days);
+      var ticks = Math.min(5, Math.max(1, days));
       for (var i = 0; i <= ticks; i++) {
         var tt = t0 + ((t1 - t0) * i / Math.max(ticks, 1));
         var dd = new Date(tt);
@@ -427,29 +456,78 @@
       return;
     }
 
+    if (recs.length > 1) {
+      var areaGrad = ctx.createLinearGradient(0, padT, 0, padT + h);
+      areaGrad.addColorStop(0, isDark ? 'rgba(45, 212, 191, 0.35)' : 'rgba(13, 148, 136, 0.30)');
+      areaGrad.addColorStop(1, 'rgba(13, 148, 136, 0.0)');
+      ctx.beginPath();
+      recs.forEach(function (r, idx) {
+        var x = xPos(new Date(r.ts).getTime()), y = yPos(r.value);
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.lineTo(xPos(new Date(recs[recs.length - 1].ts).getTime()), padT + h);
+      ctx.lineTo(xPos(new Date(recs[0].ts).getTime()), padT + h);
+      ctx.closePath();
+      ctx.fillStyle = areaGrad;
+      ctx.fill();
+    }
+
+    ctx.save();
+    ctx.shadowColor = isDark ? 'rgba(45, 212, 191, 0.5)' : 'rgba(13, 148, 136, 0.38)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 4;
     ctx.strokeStyle = isDark ? '#2dd4bf' : '#0d9488';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.8;
     ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    recs.forEach(function (r, i) {
+    recs.forEach(function (r, idx) {
       var x = xPos(new Date(r.ts).getTime()), y = yPos(r.value);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     });
     ctx.stroke();
+    ctx.restore();
 
     recs.forEach(function (r) {
       var x = xPos(new Date(r.ts).getTime()), y = yPos(r.value);
-      var color = isDark ? '#2dd4bf' : '#0d9488';
-      if (r.value < s.hypo) color = '#dc2626';
-      else if (r.value > s.hyper) color = '#ea580c';
+      var baseColor = isDark ? '#14b8a6' : '#0d9488';
+      var lightColor = isDark ? '#99f6e4' : '#5eead4';
+      if (r.value < s.hypo) { baseColor = '#dc2626'; lightColor = '#fca5a5'; }
+      else if (r.value > s.hyper) { baseColor = '#ea580c'; lightColor = '#fdba74'; }
+
+      var radius = recs.length > 60 ? 3.2 : 4.5;
+      var sphereGrad = ctx.createRadialGradient(x - radius * 0.35, y - radius * 0.35, 0.5, x, y, radius);
+      sphereGrad.addColorStop(0, lightColor);
+      sphereGrad.addColorStop(0.55, baseColor);
+      sphereGrad.addColorStop(1, baseColor);
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.25)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 2;
       ctx.beginPath();
-      ctx.arc(x, y, 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = color;
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = sphereGrad;
       ctx.fill();
-      ctx.strokeStyle = isDark ? '#1e293b' : '#ffffff';
-      ctx.lineWidth = 1.5;
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = isDark ? '#0f172a' : '#ffffff';
+      ctx.lineWidth = 1.2;
       ctx.stroke();
     });
+  }
+
+  function drawChart(canvasId, days) {
+    var canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    var isDark = document.body.classList.contains('dark-mode');
+    var from = daysAgo(days).getTime();
+    var recs = state.glucose.filter(function (g) { return new Date(g.ts).getTime() >= from; })
+      .sort(function (a, b) { return new Date(a.ts) - new Date(b.ts); });
+    renderChartOnCanvas(canvas, recs, days, isDark, false);
   }
 
   // ============================================================
@@ -889,7 +967,7 @@
   //  RELATÓRIO & BOTÕES DE PERÍODO
   // ============================================================
   function updatePeriodButtons(activeId) {
-    ['btn7d', 'btn15d', 'btn30d', 'btnCustom'].forEach(function (id) {
+    ['btn7d', 'btn15d', 'btn30d', 'btn90d', 'btnCustom'].forEach(function (id) {
       var btn = document.getElementById(id);
       if (!btn) return;
       var isActive = (id === activeId);
@@ -957,14 +1035,21 @@
   $('#btn7d').addEventListener('click', function () { definirPeriodo(7); });
   $('#btn15d').addEventListener('click', function () { definirPeriodo(15); });
   $('#btn30d').addEventListener('click', function () { definirPeriodo(30); });
+  $('#btn90d').addEventListener('click', function () { definirPeriodo(90); });
   $('#btnCustom').addEventListener('click', mostrarDatasCustom);
   $('#btnAplicarPeriodo').addEventListener('click', aplicarPeriodo);
+
+  function parseLocalDateBound(ymd, endOfDay) {
+    var p = String(ymd).split('-');
+    var y = parseInt(p[0], 10), m = parseInt(p[1], 10) - 1, d = parseInt(p[2], 10);
+    return endOfDay ? new Date(y, m, d, 23, 59, 59, 999) : new Date(y, m, d, 0, 0, 0, 0);
+  }
 
   function reportRange() {
     var from, to = new Date();
     if (reportState.mode === 'custom' && reportState.from && reportState.to) {
-      from = new Date(reportState.from + 'T00:00:00');
-      to = new Date(reportState.to + 'T23:59:59');
+      from = parseLocalDateBound(reportState.from, false);
+      to = parseLocalDateBound(reportState.to, true);
     } else {
       from = daysAgo(reportState.days || 30);
     }
@@ -979,7 +1064,7 @@
     var meals = state.meals.filter(function (m) { var x = new Date(m.ts).getTime(); return x >= f && x <= t; });
     var st = glucoseStats(glucoses);
 
-    var daysCount = Math.max(1, Math.round((t - f) / (24 * 3600 * 1000)) + 1);
+    var daysCount = Math.max(1, Math.round((t - f) / (24 * 3600 * 1000)));
     var activeMeds = state.meds.filter(function (m) { return m.times && m.times.length; });
     var planned = 0;
     activeMeds.forEach(function (m) { planned += m.times.length * daysCount; });
@@ -1030,9 +1115,9 @@
     } else {
       html += '<div class="report-summary-grid">' +
         rsItem('Média', st.avg + ' mg/dL') +
+        rsItem('No alvo', st.inTargetPct + '% (' + st.count + ' medições)', st.inTargetPct) +
         rsItem('Mínimo', st.min + ' mg/dL') +
         rsItem('Máximo', st.max + ' mg/dL') +
-        rsItem('No alvo', st.inTargetPct + '% (' + st.count + ' medições)') +
         rsItem('Hipoglicemias', st.hypo + ' (<' + state.settings.hypo + ')') +
         rsItem('Hiperglicemias', st.hyper + ' (>' + state.settings.hyper + ')') +
         '</div>';
@@ -1057,7 +1142,7 @@
       rsItem('Total no período', r.totalCarbs.toFixed(1) + ' g') +
       '</div></div>';
 
-    html += '<div class="report-section"><h3>Tabela de registros de glicose</h3>';
+    html += '<div class="report-section"><h3>Tabela de registros de glicose (' + r.glucoses.length + ')</h3>';
     if (!r.glucoses.length) {
       html += '<p>Sem registros.</p>';
     } else {
@@ -1073,12 +1158,15 @@
 
     $('#report-content').innerHTML = html;
   }
-  function rsItem(label, value) {
-    return '<div class="report-summary-item"><div class="rs-label">' + label + '</div><div class="rs-value">' + value + '</div></div>';
+  function rsItem(label, value, barPct) {
+    var barHtml = (typeof barPct === 'number')
+      ? '<div class="target-bar-3d"><div class="target-bar-3d-fill" style="width:' + Math.max(0, Math.min(100, barPct)) + '%"></div></div>'
+      : '';
+    return '<div class="report-summary-item"><div class="rs-label">' + label + '</div><div class="rs-value">' + value + '</div>' + barHtml + '</div>';
   }
 
   // ============================================================
-  //  GERADOR DE PDF NATIVO (100% OFFLINE) + WHATSAPP
+  //  GERADOR DE PDF VISUAL (COM CARDS E GRÁFICO EMBUTIDO)
   // ============================================================
   function toWinAnsiByteStr(str) {
     var s = String(str || '').replace(/[–—]/g, '-').replace(/[•·]/g, '-');
@@ -1086,12 +1174,24 @@
     for (var i = 0; i < s.length; i++) {
       var code = s.charCodeAt(i);
       if (code === 0x20AC) code = 0x80;
-      else if (code > 255) code = 63; // '?'
+      else if (code > 255) code = 63;
       var ch = String.fromCharCode(code);
       if (ch === '\\' || ch === '(' || ch === ')') out += '\\' + ch;
       else if (code >= 32) out += ch;
     }
     return out;
+  }
+
+  function renderPdfChartDataUrl(glucoses, daysCount) {
+    try {
+      var off = document.createElement('canvas');
+      off.width = 820;
+      off.height = 240;
+      renderChartOnCanvas(off, glucoses, daysCount, false, true);
+      return off.toDataURL('image/jpeg', 0.88);
+    } catch (e) {
+      return '';
+    }
   }
 
   function buildReportPdfBlob() {
@@ -1112,53 +1212,91 @@
     function addText(txt, x, size, bold, colorRgb) {
       var font = bold ? '/F2' : '/F1';
       var rgb = colorRgb || '0.06 0.09 0.16';
-      cur.push(rgb + ' rg\n' + font + ' ' + size + ' Tf\n1 0 0 1 ' + x + ' ' + y + ' Tm\n(' + toWinAnsiByteStr(txt) + ') Tj');
+      cur.push('BT\n' + rgb + ' rg\n' + font + ' ' + size + ' Tf\n1 0 0 1 ' + x + ' ' + y + ' Tm\n(' + toWinAnsiByteStr(txt) + ') Tj\nET');
+    }
+    function addTextAt(txt, x, yPos, size, bold, colorRgb) {
+      var font = bold ? '/F2' : '/F1';
+      var rgb = colorRgb || '0.06 0.09 0.16';
+      cur.push('BT\n' + rgb + ' rg\n' + font + ' ' + size + ' Tf\n1 0 0 1 ' + x + ' ' + yPos + ' Tm\n(' + toWinAnsiByteStr(txt) + ') Tj\nET');
+    }
+    function addBox(x, boxY, w, h, fillRgb, strokeRgb) {
+      cur.push(fillRgb + ' rg\n' + strokeRgb + ' RG\n0.8 w\n' + x + ' ' + boxY + ' ' + w + ' ' + h + ' re\nB');
     }
     function addLine() {
       cur.push('0.80 0.85 0.88 RG\n0.6 w\n40 ' + y + ' m\n555 ' + y + ' l\nS');
     }
 
-    // Cabeçalho
     addText('GlicDiário - Relatório de Acompanhamento', 40, 16, true, '0.05 0.58 0.53');
-    y -= 18;
+    y -= 17;
     addText('Período: ' + fmtDate(r.range.from.toISOString()) + ' até ' + fmtDate(r.range.to.toISOString()) +
       ' (' + r.daysCount + ' dias)  |  Gerado em: ' + fmtDateTime(new Date().toISOString()), 40, 9.5, false, '0.39 0.45 0.55');
     y -= 10;
     addLine();
-    y -= 18;
-
-    // Resumo de glicose
-    addText('1. Resumo de Glicose', 40, 12, true, '0.06 0.46 0.43');
     y -= 16;
+
+    addText('1. Resumo de Glicose', 40, 12, true, '0.06 0.46 0.43');
+    y -= 12;
     if (!st) {
+      y -= 6;
       addText('Sem registros de glicose no período selecionado.', 40, 10, false);
       y -= 16;
     } else {
-      addText('Média: ' + st.avg + ' mg/dL    |    Mínimo: ' + st.min + ' mg/dL    |    Máximo: ' + st.max + ' mg/dL', 40, 10, true);
-      y -= 15;
-      addText('No alvo (' + state.settings.targetLow + '-' + state.settings.targetHigh + ' mg/dL): ' + st.inTargetPct + '% (' + st.count + ' medições)', 40, 10, false);
-      y -= 15;
-      addText('Hipoglicemias (<' + state.settings.hypo + ' mg/dL): ' + st.hypo + '    |    Hiperglicemias (>' + state.settings.hyper + ' mg/dL): ' + st.hyper, 40, 10, false);
-      y -= 18;
+      var cardH = 48;
+      var cardY = y - cardH;
+      addBox(40, cardY, 122, cardH, '0.94 0.99 0.98', '0.80 0.92 0.90');
+      addTextAt('MÉDIA', 50, cardY + 33, 8, true, '0.39 0.45 0.55');
+      addTextAt(st.avg + ' mg/dL', 50, cardY + 13, 13, true, '0.05 0.58 0.53');
+
+      addBox(171, cardY, 122, cardH, '0.94 0.99 0.96', '0.73 0.94 0.82');
+      addTextAt('NO ALVO (' + st.count + ')', 181, cardY + 33, 8, true, '0.39 0.45 0.55');
+      addTextAt(st.inTargetPct + '%', 181, cardY + 16, 13, true, '0.09 0.64 0.29');
+      var fillW = Math.max(2, Math.round(102 * (st.inTargetPct / 100)));
+      cur.push('0.85 0.92 0.88 rg\n181 ' + (cardY + 7) + ' 102 5 re\nf');
+      cur.push('0.09 0.64 0.29 rg\n181 ' + (cardY + 7) + ' ' + fillW + ' 5 re\nf');
+
+      addBox(302, cardY, 122, cardH, '0.97 0.98 0.99', '0.85 0.89 0.93');
+      addTextAt('MÍN / MÁX', 312, cardY + 33, 8, true, '0.39 0.45 0.55');
+      addTextAt(st.min + ' / ' + st.max, 312, cardY + 13, 13, true, '0.06 0.09 0.16');
+
+      addBox(433, cardY, 122, cardH, '1.00 0.97 0.94', '0.98 0.85 0.75');
+      addTextAt('HIPO / HIPER', 443, cardY + 33, 8, true, '0.39 0.45 0.55');
+      addTextAt(st.hypo + '  /  ' + st.hyper, 443, cardY + 13, 13, true, '0.86 0.15 0.15');
+
+      y = cardY - 12;
+      addText('Faixa-alvo: ' + state.settings.targetLow + '-' + state.settings.targetHigh + ' mg/dL  |  Hipo: <' +
+        state.settings.hypo + ' mg/dL  |  Hiper: >' + state.settings.hyper + ' mg/dL', 40, 8.5, false, '0.39 0.45 0.55');
+      y -= 16;
     }
 
-    // Medicação & Carboidratos
-    addText('2. Medicação e Carboidratos', 40, 12, true, '0.06 0.46 0.43');
-    y -= 16;
-    addText('Doses previstas: ' + r.planned + '  |  Tomadas: ' + r.taken + '  |  Ignoradas: ' + r.skipped +
-      '  |  Aderência: ' + (r.planned ? r.adherencePct + '%' : '-'), 40, 10, false);
+    var chartDataUrl = renderPdfChartDataUrl(r.glucoses, r.daysCount);
+    var jpegBytes = '';
+    if (chartDataUrl && chartDataUrl.indexOf('data:image/jpeg;base64,') === 0) {
+      jpegBytes = atob(chartDataUrl.split(',')[1]);
+    }
+    if (jpegBytes.length > 0 && r.glucoses.length > 0) {
+      addText('2. Gráfico de Tendência', 40, 12, true, '0.06 0.46 0.43');
+      y -= 8;
+      var imgH = 148;
+      var imgY = y - imgH;
+      addBox(40, imgY, 515, imgH, '1 1 1', '0.85 0.89 0.93');
+      cur.push('q\n513 0 0 ' + (imgH - 2) + ' 41 ' + (imgY + 1) + ' cm\n/Im1 Do\nQ');
+      y = imgY - 16;
+    }
+
+    addText('3. Medicação e Carboidratos', 40, 12, true, '0.06 0.46 0.43');
     y -= 15;
+    addText('Doses previstas: ' + r.planned + '  |  Tomadas: ' + r.taken + '  |  Ignoradas: ' + r.skipped +
+      '  |  Aderência: ' + (r.planned ? r.adherencePct + '%' : '-'), 40, 9.5, false);
+    y -= 14;
     addText('Carboidratos - Média diária: ' + r.avgCarbs.toFixed(1) + ' g  |  Refeições: ' + r.meals.length +
-      '  |  Total: ' + r.totalCarbs.toFixed(1) + ' g', 40, 10, false);
+      '  |  Total: ' + r.totalCarbs.toFixed(1) + ' g', 40, 9.5, false);
     y -= 18;
 
-    // Tabela de registros
-    addText('3. Tabela de Registros de Glicose (' + r.glucoses.length + ')', 40, 12, true, '0.06 0.46 0.43');
-    y -= 16;
+    addText('4. Tabela de Registros de Glicose (' + r.glucoses.length + ')', 40, 12, true, '0.06 0.46 0.43');
+    y -= 15;
     if (!r.glucoses.length) {
       addText('Nenhum registro encontrado neste período.', 40, 10, false);
     } else {
-      // Cabeçalho da tabela
       addText('Data / Hora', 40, 9.5, true);
       addText('Valor', 155, 9.5, true);
       addText('Momento', 235, 9.5, true);
@@ -1185,11 +1323,11 @@
 
     if (cur.length) pages.push(cur);
 
-    // Monta estrutura binária PDF 1.4
     var objects = [];
     var pageCount = pages.length;
     var font1Id = 3 + pageCount * 2;
     var font2Id = font1Id + 1;
+    var imgObjId = (jpegBytes.length > 0 && r.glucoses.length > 0) ? (font2Id + 1) : 0;
 
     objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
     var kids = [];
@@ -1197,14 +1335,19 @@
       var pageObjId = 3 + p * 2;
       var contentObjId = pageObjId + 1;
       kids.push(pageObjId + ' 0 R');
-      var streamText = 'BT\n' + pages[p].join('\n') + '\nET';
+      var streamText = pages[p].join('\n');
+      var xobjRes = (p === 0 && imgObjId) ? (' /XObject << /Im1 ' + imgObjId + ' 0 R >>') : '';
       objects[pageObjId] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ' +
-        font1Id + ' 0 R /F2 ' + font2Id + ' 0 R >> >> /Contents ' + contentObjId + ' 0 R >>';
+        font1Id + ' 0 R /F2 ' + font2Id + ' 0 R >>' + xobjRes + ' >> /Contents ' + contentObjId + ' 0 R >>';
       objects[contentObjId] = '<< /Length ' + streamText.length + ' >>\nstream\n' + streamText + '\nendstream';
     }
     objects[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + pageCount + ' >>';
     objects[font1Id] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
     objects[font2Id] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    if (imgObjId) {
+      objects[imgObjId] = '<< /Type /XObject /Subtype /Image /Width 820 /Height 240 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' +
+        jpegBytes.length + ' >>\nstream\n' + jpegBytes + '\nendstream';
+    }
 
     var pdfStr = '%PDF-1.4\n';
     var offsets = [0];
@@ -1234,7 +1377,7 @@
     var st = r.st;
     var lines = [];
     lines.push('*Relatório GlicDiário*');
-    lines.push('Período: ' + fmtDate(r.range.from.toISOString()) + ' a ' + fmtDate(r.range.to.toISOString()));
+    lines.push('Período: ' + fmtDate(r.range.from.toISOString()) + ' a ' + fmtDate(r.range.to.toISOString()) + ' (' + r.daysCount + ' dias)');
     lines.push('');
     if (st) {
       lines.push('*Resumo de Glicose:*');
@@ -1250,13 +1393,25 @@
     lines.push('*Carboidratos:* média ' + r.avgCarbs.toFixed(1) + ' g/dia');
     if (r.glucoses.length) {
       lines.push('');
-      lines.push('*Registros:*');
-      r.glucoses.slice(-30).forEach(function (g) {
+      lines.push('*Registros (' + r.glucoses.length + '):*');
+      r.glucoses.forEach(function (g) {
         var tagTxt = g.tag ? ' (' + TAG_LABELS[g.tag] + ')' : '';
         lines.push('- ' + fmtDateTime(g.ts) + ': *' + g.value + ' mg/dL*' + tagTxt);
       });
     }
     return lines.join('\n');
+  }
+
+  function openExternalUrlSafe(url) {
+    try {
+      var a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (e) {}
   }
 
   function triggerBlobDownload(blob, filename) {
@@ -1281,7 +1436,7 @@
     if (e.target === $('#pdf-modal')) $('#pdf-modal').classList.add('hidden');
   });
 
-    function blobToBase64(blob) {
+  function blobToBase64(blob) {
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
       reader.onloadend = function () {
@@ -1343,6 +1498,20 @@
     toast('Resumo copiado! Abra o WhatsApp e toque em Colar.');
   });
 
+  $('#btn-pdf-download').addEventListener('click', function () {
+    var blob = buildReportPdfBlob();
+    var filename = 'relatorio-glicdiario-' + new Date().toISOString().slice(0, 10) + '.pdf';
+    triggerBlobDownload(blob, filename);
+    toast('Arquivo PDF gerado.');
+  });
+
+  $('#btn-pdf-whatsapp-text').addEventListener('click', function () {
+    var txt = buildWhatsappSummaryText();
+    copyTextFallback(txt);
+    $('#pdf-modal').classList.add('hidden');
+    toast('Relatório copiado! Abra o WhatsApp da médica e toque em Colar.');
+    openExternalUrlSafe('whatsapp://send?text=' + encodeURIComponent(txt));
+  });
 
   $('#btn-pdf-print').addEventListener('click', function () {
     $('#pdf-modal').classList.add('hidden');
@@ -1384,7 +1553,7 @@
       navigator.share({ title: 'Backup GlicDiário', text: txt }).catch(function () {});
     } else {
       copyTextFallback(txt);
-      window.location.href = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(txt);
+      openExternalUrlSafe('whatsapp://send?text=' + encodeURIComponent(txt));
     }
   });
 
