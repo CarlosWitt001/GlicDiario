@@ -1,0 +1,8 @@
+{
+  "appId": "com.carloswitt.glicdiario",
+  "appName": "GlicDiário",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
