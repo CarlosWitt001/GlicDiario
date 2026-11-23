@@ -1281,9 +1281,51 @@
     if (e.target === $('#pdf-modal')) $('#pdf-modal').classList.add('hidden');
   });
 
+    function blobToBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onloadend = function () {
+        var dataUrl = String(reader.result || '');
+        resolve(dataUrl.split(',')[1]);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
   $('#btn-pdf-share').addEventListener('click', function () {
     var blob = buildReportPdfBlob();
     var filename = 'relatorio-glicdiario-' + new Date().toISOString().slice(0, 10) + '.pdf';
+    var txt = buildWhatsappSummaryText();
+    var cap = window.Capacitor;
+
+    if (cap && cap.Plugins && cap.Plugins.Filesystem && cap.Plugins.Share) {
+      toast('Gerando arquivo PDF...');
+      blobToBase64(blob).then(function (base64Data) {
+        return cap.Plugins.Filesystem.writeFile({
+          path: filename,
+          data: base64Data,
+          directory: 'CACHE'
+        });
+      }).then(function () {
+        return cap.Plugins.Filesystem.getUri({
+          path: filename,
+          directory: 'CACHE'
+        });
+      }).then(function (uriResult) {
+        $('#pdf-modal').classList.add('hidden');
+        return cap.Plugins.Share.share({
+          title: 'Relatório GlicDiário',
+          text: 'Relatório de glicemia - GlicDiário',
+          url: uriResult.uri,
+          dialogTitle: 'Enviar relatório PDF'
+        });
+      }).catch(function (err) {
+        toast('Erro ao compartilhar PDF: ' + (err && err.message ? err.message : 'tente novamente'));
+      });
+      return;
+    }
+
     try {
       var file = new File([blob], filename, { type: 'application/pdf' });
       if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -1295,24 +1337,12 @@
         return;
       }
     } catch (e) {}
-    // Fallback se o WebView bloquear compartilhamento de arquivo
-    triggerBlobDownload(blob, filename);
-    toast('PDF baixado! Se não abrir o menu, use o botão WhatsApp abaixo.');
-  });
 
-  $('#btn-pdf-download').addEventListener('click', function () {
-    var blob = buildReportPdfBlob();
-    var filename = 'relatorio-glicdiario-' + new Date().toISOString().slice(0, 10) + '.pdf';
-    triggerBlobDownload(blob, filename);
-    toast('Arquivo PDF gerado.');
-  });
-
-  $('#btn-pdf-whatsapp-text').addEventListener('click', function () {
-    var txt = buildWhatsappSummaryText();
     copyTextFallback(txt);
-    var waUrl = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(txt);
-    window.location.href = waUrl;
+    $('#pdf-modal').classList.add('hidden');
+    toast('Resumo copiado! Abra o WhatsApp e toque em Colar.');
   });
+
 
   $('#btn-pdf-print').addEventListener('click', function () {
     $('#pdf-modal').classList.add('hidden');
