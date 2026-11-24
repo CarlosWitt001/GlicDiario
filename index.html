@@ -270,13 +270,7 @@
             </label>
           </div>
 
-          <div class="btn-row">
-            <button type="submit" class="btn btn-primary">Salvar medicação</button>
-            <button type="button" id="btn-import-doses" class="btn btn-secondary">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              Importar
-            </button>
-          </div>
+          <button type="submit" class="btn btn-primary">Salvar medicação</button>
         </form>
       </div>
 
@@ -570,76 +564,6 @@
           <button type="button" id="import-cancel" class="btn btn-secondary">Cancelar</button>
           <button type="button" id="import-confirm" class="btn btn-primary" disabled>Confirmar importação (0)</button>
           <button type="button" id="import-back" class="btn btn-ghost">Voltar</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal de importação em massa de doses / insulina -->
-  <div id="dose-import-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dose-import-title">
-    <div class="modal modal-wide">
-      <div class="modal-header">
-        <h3 id="dose-import-title">Importar histórico de doses</h3>
-        <button type="button" id="dose-import-close" class="icon-btn icon-btn-dark" aria-label="Fechar">×</button>
-      </div>
-
-      <div id="dose-import-step-source">
-        <div class="import-tabs" role="tablist">
-          <button type="button" class="import-tab active" data-dose-import-tab="paste" role="tab">Colar texto</button>
-          <button type="button" class="import-tab" data-dose-import-tab="file" role="tab">Enviar arquivo CSV/TXT</button>
-        </div>
-
-        <div id="dose-import-pane-paste" class="import-pane active">
-          <p class="settings-note" style="margin-bottom:8px;">
-            Formato livre: <strong>Data, Hora, Medicação, Dose</strong> (aceita qualquer horário ou medicamento).
-          </p>
-          <div class="btn-row" style="margin-bottom:8px;">
-            <button type="button" id="btn-dose-fill-template" class="btn btn-small btn-secondary">Inserir modelo pronto</button>
-            <button type="button" id="btn-dose-download-template" class="btn btn-small btn-ghost">Baixar tabela modelo (.csv)</button>
-          </div>
-          <textarea id="dose-import-paste" rows="8" placeholder="Cole suas anotações ou tabela (uma dose por linha):&#10;15/11/2026; 09:00; Insulina NPH; 20 UI&#10;15/11/2026; 21:00; Insulina NPH; 14 UI&#10;16/11/2026; 08:30; Metformina; 850 mg"></textarea>
-          <div class="btn-row">
-            <button type="button" id="dose-import-analyze" class="btn btn-primary">Analisar</button>
-          </div>
-        </div>
-
-        <div id="dose-import-pane-file" class="import-pane">
-          <div class="btn-row" style="margin-bottom:10px;">
-            <button type="button" id="btn-dose-download-template-file" class="btn btn-small btn-secondary">Baixar tabela modelo (.csv)</button>
-          </div>
-          <label class="file-drop" for="dose-import-file-input">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><polyline points="9 15 12 12 15 15"/></svg>
-            <span id="dose-import-file-label">Toque para escolher um arquivo .csv ou .txt</span>
-          </label>
-          <input type="file" id="dose-import-file-input" accept=".csv,.txt,text/csv,text/plain" hidden>
-          <p class="settings-note">O arquivo é lido apenas no seu dispositivo.</p>
-        </div>
-      </div>
-
-      <div id="dose-import-step-preview" class="hidden">
-        <p id="dose-import-summary" class="import-summary"></p>
-
-        <h4 class="import-subtitle">Primeiros registros válidos</h4>
-        <div class="import-table-wrap">
-          <table class="report-table" id="dose-import-preview-table">
-            <thead><tr><th>Data/hora</th><th>Medicação</th><th>Dose</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-
-        <h4 class="import-subtitle">Linhas com erro</h4>
-        <ul id="dose-import-errors" class="import-error-list"></ul>
-        <p id="dose-import-no-errors" class="empty-msg hidden">Nenhuma linha com erro.</p>
-
-        <label class="checkbox-label import-skip">
-          <input type="checkbox" id="dose-import-skip-dup" checked>
-          <span>Pular duplicatas (mesma data, hora e medicação já existentes)</span>
-        </label>
-
-        <div class="btn-row">
-          <button type="button" id="dose-import-cancel" class="btn btn-secondary">Cancelar</button>
-          <button type="button" id="dose-import-confirm" class="btn btn-primary" disabled>Confirmar importação (0)</button>
-          <button type="button" id="dose-import-back" class="btn btn-ghost">Voltar</button>
         </div>
       </div>
     </div>
