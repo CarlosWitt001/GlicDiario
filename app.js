@@ -1,7 +1,7 @@
 /* ============================================================
    GlicDiário - app.js
    100% local (localStorage), offline, tema claro/escuro,
-   gerador de PDF nativo em JS e compartilhamento WhatsApp.
+   métricas e gráficos 3D, gerador de PDF nativo em JS e WhatsApp.
    ============================================================ */
 (function () {
   'use strict';
@@ -285,7 +285,31 @@
   }
 
   function statBox(label, value, sub, cls) {
-    return '<div class="stat-box ' + (cls || '') + '">' +
+    if (cls === 'in-target') {
+      var pct = parseInt(String(value).replace(/[^\d]/g, ''), 10) || 0;
+      pct = Math.max(0, Math.min(100, pct));
+      var r = 24;
+      var c = 2 * Math.PI * r;
+      var offset = c - (pct / 100) * c;
+      var gradId = 'glicRingGrad_' + Math.random().toString(36).slice(2, 6);
+      return '<div class="stat-box stat-box-3d in-target">' +
+        '<div class="stat-label">' + label + '</div>' +
+        '<div class="gauge-3d-wrap">' +
+          '<svg class="gauge-3d-svg" viewBox="0 0 64 64">' +
+            '<defs>' +
+              '<linearGradient id="' + gradId + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
+                '<stop offset="0%" stop-color="#34d399"/>' +
+                '<stop offset="100%" stop-color="#059669"/>' +
+              '</linearGradient>' +
+            '</defs>' +
+            '<circle class="gauge-track" cx="32" cy="32" r="' + r + '"/>' +
+            '<circle class="gauge-fill" cx="32" cy="32" r="' + r + '" stroke="url(#' + gradId + ')" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '"/>' +
+          '</svg>' +
+          '<div class="gauge-3d-val">' + pct + '%</div>' +
+        '</div>' +
+        '<div class="stat-sub">' + (sub || '') + '</div></div>';
+    }
+    return '<div class="stat-box stat-box-3d ' + (cls || '') + '">' +
       '<div class="stat-label">' + label + '</div>' +
       '<div class="stat-value">' + value + '</div>' +
       '<div class="stat-sub">' + (sub || '') + '</div></div>';
@@ -343,7 +367,7 @@
   }
 
   // ============================================================
-  //  GRÁFICO CANVAS 2D
+  //  GRÁFICO CANVAS 2D COM RELEVO 3D
   // ============================================================
   function drawChart(canvasId, days) {
     var canvas = document.getElementById(canvasId);
@@ -364,7 +388,7 @@
     var recs = state.glucose.filter(function (g) { return new Date(g.ts).getTime() >= from; })
       .sort(function (a, b) { return new Date(a.ts) - new Date(b.ts); });
 
-    var padL = 44, padR = 12, padT = 16, padB = 28;
+    var padL = 44, padR = 14, padT = 18, padB = 28;
     var w = cssW - padL - padR, h = cssH - padT - padB;
 
     var yMax = 200;
@@ -381,10 +405,20 @@
       return padL + ((ts - t0) / span) * w;
     }
 
+    // Faixa-alvo com degradê suave
     var yLow = yPos(s.targetHigh), yHigh = yPos(s.targetLow);
-    ctx.fillStyle = isDark ? 'rgba(20, 184, 166, 0.16)' : 'rgba(187, 247, 208, 0.55)';
+    var bandGrad = ctx.createLinearGradient(0, yHigh, 0, yLow);
+    if (isDark) {
+      bandGrad.addColorStop(0, 'rgba(20, 184, 166, 0.22)');
+      bandGrad.addColorStop(1, 'rgba(20, 184, 166, 0.06)');
+    } else {
+      bandGrad.addColorStop(0, 'rgba(16, 185, 129, 0.22)');
+      bandGrad.addColorStop(1, 'rgba(187, 247, 208, 0.45)');
+    }
+    ctx.fillStyle = bandGrad;
     ctx.fillRect(padL, yHigh, w, Math.max(0, yLow - yHigh));
 
+    // Grade horizontal
     ctx.strokeStyle = isDark ? '#334155' : '#e2e8f0';
     ctx.lineWidth = 1;
     ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
@@ -398,6 +432,7 @@
       ctx.fillText(String(v), padL - 6, y);
     }
 
+    // Linhas de hipo e hiper
     ctx.setLineDash([4, 4]);
     ctx.strokeStyle = '#dc2626';
     ctx.beginPath(); ctx.moveTo(padL, yPos(s.hypo)); ctx.lineTo(padL + w, yPos(s.hypo)); ctx.stroke();
@@ -405,6 +440,7 @@
     ctx.beginPath(); ctx.moveTo(padL, yPos(s.hyper)); ctx.lineTo(padL + w, yPos(s.hyper)); ctx.stroke();
     ctx.setLineDash([]);
 
+    // Datas no eixo X
     ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -427,27 +463,69 @@
       return;
     }
 
+    // Área preenchida com degradê abaixo da linha
+    if (recs.length > 1) {
+      var areaGrad = ctx.createLinearGradient(0, padT, 0, padT + h);
+      areaGrad.addColorStop(0, isDark ? 'rgba(45, 212, 191, 0.36)' : 'rgba(13, 148, 136, 0.30)');
+      areaGrad.addColorStop(1, 'rgba(13, 148, 136, 0.0)');
+      ctx.beginPath();
+      recs.forEach(function (r, idx) {
+        var x = xPos(new Date(r.ts).getTime()), y = yPos(r.value);
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.lineTo(xPos(new Date(recs[recs.length - 1].ts).getTime()), padT + h);
+      ctx.lineTo(xPos(new Date(recs[0].ts).getTime()), padT + h);
+      ctx.closePath();
+      ctx.fillStyle = areaGrad;
+      ctx.fill();
+    }
+
+    // Linha principal com sombra 3D
+    ctx.save();
+    ctx.shadowColor = isDark ? 'rgba(45, 212, 191, 0.5)' : 'rgba(13, 148, 136, 0.38)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 4;
     ctx.strokeStyle = isDark ? '#2dd4bf' : '#0d9488';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.8;
     ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    recs.forEach(function (r, i) {
+    recs.forEach(function (r, idx) {
       var x = xPos(new Date(r.ts).getTime()), y = yPos(r.value);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     });
     ctx.stroke();
+    ctx.restore();
 
+    // Pontos em esfera 3D iluminada
     recs.forEach(function (r) {
       var x = xPos(new Date(r.ts).getTime()), y = yPos(r.value);
-      var color = isDark ? '#2dd4bf' : '#0d9488';
-      if (r.value < s.hypo) color = '#dc2626';
-      else if (r.value > s.hyper) color = '#ea580c';
+      var baseColor = isDark ? '#14b8a6' : '#0d9488';
+      var lightColor = isDark ? '#99f6e4' : '#5eead4';
+      if (r.value < s.hypo) { baseColor = '#dc2626'; lightColor = '#fca5a5'; }
+      else if (r.value > s.hyper) { baseColor = '#ea580c'; lightColor = '#fdba74'; }
+
+      var radius = recs.length > 60 ? 3.2 : 4.5;
+      var sphereGrad = ctx.createRadialGradient(x - radius * 0.35, y - radius * 0.35, 0.5, x, y, radius);
+      sphereGrad.addColorStop(0, lightColor);
+      sphereGrad.addColorStop(0.55, baseColor);
+      sphereGrad.addColorStop(1, baseColor);
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.25)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 2;
       ctx.beginPath();
-      ctx.arc(x, y, 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = color;
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = sphereGrad;
       ctx.fill();
-      ctx.strokeStyle = isDark ? '#1e293b' : '#ffffff';
-      ctx.lineWidth = 1.5;
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = isDark ? '#0f172a' : '#ffffff';
+      ctx.lineWidth = 1.2;
       ctx.stroke();
     });
   }
@@ -1158,7 +1236,6 @@
     if (!r.glucoses.length) {
       addText('Nenhum registro encontrado neste período.', 40, 10, false);
     } else {
-      // Cabeçalho da tabela
       addText('Data / Hora', 40, 9.5, true);
       addText('Valor', 155, 9.5, true);
       addText('Momento', 235, 9.5, true);
@@ -1295,7 +1372,6 @@
         return;
       }
     } catch (e) {}
-    // Fallback se o WebView bloquear compartilhamento de arquivo
     triggerBlobDownload(blob, filename);
     toast('PDF baixado! Se não abrir o menu, use o botão WhatsApp abaixo.');
   });
