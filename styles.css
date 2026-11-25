@@ -744,3 +744,91 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 @media (min-width: 720px) {
   .reminder-banner { width: 680px; }
 }
+/* ============================================================
+   MÉTRICAS E GRÁFICOS 3D MODERNOS
+   ============================================================ */
+.stat-box-3d {
+  position: relative;
+  border-radius: 16px;
+  padding: 14px 12px;
+  background: linear-gradient(145deg, #ffffff, #f1f5f9);
+  border: 1px solid rgba(203, 213, 225, 0.8);
+  box-shadow:
+    0 6px 14px -3px rgba(15, 118, 110, 0.12),
+    0 2px 4px -1px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.stat-box-3d:hover {
+  transform: translateY(-2px);
+}
+.stat-box-3d.in-target {
+  background: linear-gradient(145deg, #ffffff, #ecfdf5);
+  border-color: rgba(16, 185, 129, 0.35);
+}
+.stat-box-3d.hypo {
+  background: linear-gradient(145deg, #ffffff, #fef2f2);
+  border-color: rgba(239, 68, 68, 0.3);
+}
+.stat-box-3d.hyper {
+  background: linear-gradient(145deg, #ffffff, #fff7ed);
+  border-color: rgba(249, 115, 22, 0.3);
+}
+
+/* Anel circular 3D do indicador "No alvo" */
+.gauge-3d-wrap {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  margin: 6px auto 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gauge-3d-svg {
+  width: 64px;
+  height: 64px;
+  transform: rotate(-90deg);
+  filter: drop-shadow(0 3px 5px rgba(5, 150, 105, 0.25));
+}
+.gauge-track {
+  fill: none;
+  stroke: rgba(148, 163, 184, 0.25);
+  stroke-width: 6.5;
+}
+.gauge-fill {
+  fill: none;
+  stroke-width: 6.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.5s ease;
+}
+.gauge-3d-val {
+  position: absolute;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--green-600);
+}
+
+/* Dark Mode para os cards 3D */
+body.dark-mode .stat-box-3d {
+  background: linear-gradient(145deg, #1e293b, #0f172a);
+  border-color: rgba(51, 65, 85, 0.9);
+  box-shadow:
+    0 8px 18px -4px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+body.dark-mode .stat-box-3d.in-target {
+  background: linear-gradient(145deg, #064e3b, #0f172a);
+  border-color: rgba(16, 185, 129, 0.4);
+}
+body.dark-mode .stat-box-3d.hypo {
+  background: linear-gradient(145deg, #450a0a, #0f172a);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+body.dark-mode .stat-box-3d.hyper {
+  background: linear-gradient(145deg, #431407, #0f172a);
+  border-color: rgba(249, 115, 22, 0.35);
+}
+body.dark-mode .gauge-3d-val {
+  color: #34d399;
+}
