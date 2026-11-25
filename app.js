@@ -1156,7 +1156,7 @@
   }
 
   // ============================================================
-  //  GERADOR DE PDF NATIVO (100% OFFLINE) + WHATSAPP
+  //  GERADOR DE PDF NATIVO (100% OFFLINE) + COMPARTILHAMENTO ANDROID
   // ============================================================
   function toWinAnsiByteStr(str) {
     var s = String(str || '').replace(/[–—]/g, '-').replace(/[•·]/g, '-');
@@ -1337,14 +1337,94 @@
   }
 
   function triggerBlobDownload(blob, filename) {
-    var url = URL.createObjectURL(blob);
+    try {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2500);
+    } catch (e) {}
+
+    // Fallback via DataURL para WebViews Android que bloqueiam blob:
+    try {
+      var reader = new FileReader();
+      reader.onloadend = function () {
+        if (!reader.result) return;
+        var a2 = document.createElement('a');
+        a2.href = reader.result;
+        a2.download = filename;
+        document.body.appendChild(a2);
+        a2.click();
+        a2.remove();
+      };
+      reader.readAsDataURL(blob);
+    } catch (e2) {}
+  }
+
+  function openExternalUrl(url) {
     var a = document.createElement('a');
     a.href = url;
-    a.download = filename;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    setTimeout(function () {
+      try { window.location.href = url; } catch (e) {}
+    }, 150);
+  }
+
+  function openWhatsappWithText(txt) {
+    var encoded = encodeURIComponent(txt);
+    var nativeUri = 'whatsapp://send?text=' + encoded;
+    var webUrl = 'https://api.whatsapp.com/send?text=' + encoded;
+    try {
+      window.location.href = nativeUri;
+    } catch (e) {}
+    setTimeout(function () {
+      openExternalUrl(webUrl);
+    }, 500);
+  }
+
+  function shareReportNative() {
+    var blob = buildReportPdfBlob();
+    var filename = 'relatorio-glicdiario-' + new Date().toISOString().slice(0, 10) + '.pdf';
+    var summaryTxt = buildWhatsappSummaryText();
+
+    function fallbackTextShare() {
+      if (navigator.share) {
+        navigator.share({
+          title: 'Relatório GlicDiário',
+          text: summaryTxt
+        }).catch(function () {
+          copyTextFallback(summaryTxt);
+          openWhatsappWithText(summaryTxt);
+        });
+      } else {
+        copyTextFallback(summaryTxt);
+        openWhatsappWithText(summaryTxt);
+      }
+    }
+
+    try {
+      var file = new File([blob], filename, { type: 'application/pdf' });
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({
+          title: 'Relatório GlicDiário',
+          text: 'Relatório de glicemia - GlicDiário',
+          files: [file]
+        }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          fallbackTextShare();
+        });
+        return;
+      }
+    } catch (e) {}
+
+    fallbackTextShare();
   }
 
   $('#btn-export-pdf').addEventListener('click', function () {
@@ -1359,35 +1439,20 @@
   });
 
   $('#btn-pdf-share').addEventListener('click', function () {
-    var blob = buildReportPdfBlob();
-    var filename = 'relatorio-glicdiario-' + new Date().toISOString().slice(0, 10) + '.pdf';
-    try {
-      var file = new File([blob], filename, { type: 'application/pdf' });
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({
-          title: 'Relatório GlicDiário',
-          text: 'Relatório de glicemia - GlicDiário',
-          files: [file]
-        }).catch(function () {});
-        return;
-      }
-    } catch (e) {}
-    triggerBlobDownload(blob, filename);
-    toast('PDF baixado! Se não abrir o menu, use o botão WhatsApp abaixo.');
+    shareReportNative();
   });
 
   $('#btn-pdf-download').addEventListener('click', function () {
     var blob = buildReportPdfBlob();
     var filename = 'relatorio-glicdiario-' + new Date().toISOString().slice(0, 10) + '.pdf';
     triggerBlobDownload(blob, filename);
-    toast('Arquivo PDF gerado.');
+    toast('Tentando salvar o PDF... Se não iniciar, use Compartilhar.');
   });
 
   $('#btn-pdf-whatsapp-text').addEventListener('click', function () {
     var txt = buildWhatsappSummaryText();
     copyTextFallback(txt);
-    var waUrl = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(txt);
-    window.location.href = waUrl;
+    openWhatsappWithText(txt);
   });
 
   $('#btn-pdf-print').addEventListener('click', function () {
@@ -1430,7 +1495,7 @@
       navigator.share({ title: 'Backup GlicDiário', text: txt }).catch(function () {});
     } else {
       copyTextFallback(txt);
-      window.location.href = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(txt);
+      openWhatsappWithText(txt);
     }
   });
 
