@@ -1,7 +1,8 @@
 /* ============================================================
    GlicDiário - app.js
    100% local (localStorage), offline, tema claro/escuro,
-   métricas e gráficos 3D, gerador de PDF nativo em JS e WhatsApp.
+   métricas e gráficos 3D, gerador de PDF nativo em JS e
+   registro de doses retroativas / no horário agendado.
    ============================================================ */
 (function () {
   'use strict';
@@ -105,7 +106,7 @@
     t.textContent = msg;
     t.classList.remove('hidden');
     clearTimeout(t._timer);
-    t._timer = setTimeout(function () { t.classList.add('hidden'); }, 3000);
+    t._timer = setTimeout(function () { t.classList.add('hidden'); }, 3500);
   }
 
   function copyTextFallback(text) {
@@ -595,6 +596,87 @@
     });
   }
 
+  function renderDoseMedSelect() {
+    var sel = $('#dose-med-select');
+    if (!sel) return;
+    var prev = sel.value;
+    sel.innerHTML = '';
+    if (!state.meds.length) {
+      var opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = 'Cadastre uma medicação abaixo primeiro';
+      sel.appendChild(opt);
+      return;
+    }
+    state.meds.forEach(function (m) {
+      var opt = document.createElement('option');
+      opt.value = m.id;
+      var doseTxt = m.dose ? ' (' + m.dose + ' ' + m.unit + ')' : '';
+      opt.textContent = m.name + doseTxt;
+      sel.appendChild(opt);
+    });
+    if (prev && state.meds.some(function (m) { return m.id === prev; })) {
+      sel.value = prev;
+    }
+  }
+
+  function addManualDose(e) {
+    e.preventDefault();
+    var form = e.target;
+    clearErrors(form);
+    var medId = $('#dose-med-select').value;
+    var dtStr = $('#dose-datetime').value;
+    var ok = true;
+    if (!medId) {
+      setError('dose-med-select', 'Cadastre e selecione uma medicação.');
+      ok = false;
+    }
+    if (!dtStr) {
+      setError('dose-datetime', 'Informe a data e hora da aplicação.');
+      ok = false;
+    }
+    if (!ok) return;
+
+    var dt = new Date(dtStr);
+    var med = state.meds.find(function (m) { return m.id === medId; });
+    var hhmm = pad2(dt.getHours()) + ':' + pad2(dt.getMinutes());
+
+    // Se existir um horário agendado próximo no mesmo dia, vincula a ele para marcar como tomada
+    var matchedSched = hhmm;
+    if (med && med.times && med.times.length) {
+      var targetMin = dt.getHours() * 60 + dt.getMinutes();
+      var bestDiff = 180; // até 3h de diferença
+      med.times.forEach(function (t) {
+        var parts = t.split(':');
+        var tMin = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+        var diff = Math.abs(targetMin - tMin);
+        if (diff <= bestDiff) {
+          bestDiff = diff;
+          matchedSched = t;
+        }
+      });
+    }
+
+    var existing = findDoseRecord(medId, dt, matchedSched);
+    if (existing) {
+      existing.status = 'taken';
+      existing.ts = dt.toISOString();
+    } else {
+      state.doses.push({
+        id: uid(),
+        medId: medId,
+        ts: dt.toISOString(),
+        scheduledTime: matchedSched,
+        status: 'taken',
+        dose: med ? med.dose : 0,
+        unit: med ? med.unit : ''
+      });
+    }
+    save(KEYS.doses, state.doses);
+    toast('Dose registrada em ' + fmtDateTime(dt.toISOString()) + '!');
+    renderAll();
+  }
+
   function upcomingDoses() {
     var now = new Date();
     var today = startOfDay(now);
@@ -607,7 +689,7 @@
           var parts = t.split(':');
           var scheduled = new Date(day);
           scheduled.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
-          if (dayIdx === 0 && scheduled.getTime() < now.getTime() - 2 * 3600 * 1000) return;
+          if (dayIdx === 0 && scheduled.getTime() < now.getTime() - 6 * 3600 * 1000) return;
           var already = state.doses.some(function (d) {
             if (d.medId !== m.id) return false;
             var dd = new Date(d.ts);
@@ -632,21 +714,28 @@
     });
   }
 
-  function markDose(medId, scheduledTime, scheduledDate, status) {
+  function markDose(medId, scheduledTime, scheduledDate, status, useScheduledTs) {
     var existing = findDoseRecord(medId, scheduledDate, scheduledTime);
     var med = state.meds.find(function (m) { return m.id === medId; });
+    var recordIso = useScheduledTs ? scheduledDate.toISOString() : new Date().toISOString();
     if (existing) {
       existing.status = status;
-      existing.ts = new Date().toISOString();
+      existing.ts = recordIso;
     } else {
       state.doses.push({
-        id: uid(), medId: medId, ts: new Date().toISOString(),
+        id: uid(), medId: medId, ts: recordIso,
         scheduledTime: scheduledTime, status: status,
         dose: med ? med.dose : 0, unit: med ? med.unit : ''
       });
     }
     save(KEYS.doses, state.doses);
-    toast(status === 'taken' ? 'Dose marcada como tomada.' : (status === 'skipped' ? 'Dose ignorada.' : 'Dose adiada.'));
+    if (status === 'taken') {
+      toast(useScheduledTs
+        ? 'Confirmada no horário agendado (' + scheduledTime + ')!'
+        : 'Dose marcada como tomada agora.');
+    } else {
+      toast(status === 'skipped' ? 'Dose ignorada.' : 'Dose adiada.');
+    }
     renderAll();
   }
 
@@ -677,17 +766,21 @@
           '<div class="upcoming-dose">' + MED_TYPE_LABELS[med.type] + ' · dose: ' + doseLabel + '</div>' +
         '</div>' +
         '<div class="upcoming-actions">' +
-          (rec ? '<span class="status-badge ' + status + '">' + DOSE_STATUS_LABELS[status] + '</span>' :
+          (rec ? '<span class="status-badge ' + status + '">' + DOSE_STATUS_LABELS[status] + ' (' + fmtTime(rec.ts) + ')</span>' :
             '<button class="btn btn-small btn-primary" data-dose-taken="' + med.id + '" data-time="' + item.scheduledTime + '" data-date="' + item.scheduled.toISOString() + '">Tomar</button>' +
+            '<button class="btn btn-small btn-secondary" data-dose-sched="' + med.id + '" data-time="' + item.scheduledTime + '" data-date="' + item.scheduled.toISOString() + '">No horário</button>' +
             '<button class="btn btn-small btn-ghost" data-dose-skip="' + med.id + '" data-time="' + item.scheduledTime + '" data-date="' + item.scheduled.toISOString() + '">Ignorar</button>') +
         '</div>';
       box.appendChild(div);
     });
     $all('[data-dose-taken]', box).forEach(function (b) {
-      b.addEventListener('click', function () { markDose(b.dataset.doseTaken, b.dataset.time, new Date(b.dataset.date), 'taken'); });
+      b.addEventListener('click', function () { markDose(b.dataset.doseTaken, b.dataset.time, new Date(b.dataset.date), 'taken', false); });
+    });
+    $all('[data-dose-sched]', box).forEach(function (b) {
+      b.addEventListener('click', function () { markDose(b.dataset.doseSched, b.dataset.time, new Date(b.dataset.date), 'taken', true); });
     });
     $all('[data-dose-skip]', box).forEach(function (b) {
-      b.addEventListener('click', function () { markDose(b.dataset.doseSkip, b.dataset.time, new Date(b.dataset.date), 'skipped'); });
+      b.addEventListener('click', function () { markDose(b.dataset.doseSkip, b.dataset.time, new Date(b.dataset.date), 'skipped', false); });
     });
   }
 
@@ -734,7 +827,7 @@
       li.innerHTML =
         '<div class="rec-main">' +
           '<div class="rec-title">' + escapeHtml(name) + '</div>' +
-          '<div class="rec-sub">Agendada: ' + d.scheduledTime + ' · registrada: ' + fmtDateTime(d.ts) +
+          '<div class="rec-sub">Agendada: ' + d.scheduledTime + ' · aplicada em: ' + fmtDateTime(d.ts) +
           (d.dose ? ' · ' + d.dose + ' ' + (d.unit || '') : '') + '</div>' +
         '</div>' +
         '<span class="status-badge ' + d.status + '">' + DOSE_STATUS_LABELS[d.status] + '</span>';
@@ -818,12 +911,12 @@
   $('#reminder-close').addEventListener('click', hideReminder);
   $('#reminder-taken').addEventListener('click', function () {
     var r = state.activeReminder;
-    if (r) markDose(r.med.id, r.scheduledTime, new Date(), 'taken');
+    if (r) markDose(r.med.id, r.scheduledTime, new Date(), 'taken', false);
     hideReminder();
   });
   $('#reminder-skip').addEventListener('click', function () {
     var r = state.activeReminder;
-    if (r) markDose(r.med.id, r.scheduledTime, new Date(), 'skipped');
+    if (r) markDose(r.med.id, r.scheduledTime, new Date(), 'skipped', false);
     hideReminder();
   });
   $('#reminder-later').addEventListener('click', function () {
@@ -1156,7 +1249,7 @@
   }
 
   // ============================================================
-  //  GERADOR DE PDF NATIVO (100% OFFLINE) + COMPARTILHAMENTO ANDROID
+  //  GERADOR DE PDF NATIVO (100% OFFLINE) + COMPARTILHAMENTO DE ARQUIVO
   // ============================================================
   function toWinAnsiByteStr(str) {
     var s = String(str || '').replace(/[–—]/g, '-').replace(/[•·]/g, '-');
@@ -1306,36 +1399,6 @@
     return new Blob([bytes], { type: 'application/pdf' });
   }
 
-  function buildWhatsappSummaryText() {
-    var r = getReportData();
-    var st = r.st;
-    var lines = [];
-    lines.push('*Relatório GlicDiário*');
-    lines.push('Período: ' + fmtDate(r.range.from.toISOString()) + ' a ' + fmtDate(r.range.to.toISOString()));
-    lines.push('');
-    if (st) {
-      lines.push('*Resumo de Glicose:*');
-      lines.push('• Média: ' + st.avg + ' mg/dL');
-      lines.push('• Mín / Máx: ' + st.min + ' / ' + st.max + ' mg/dL');
-      lines.push('• No alvo: ' + st.inTargetPct + '% (' + st.count + ' medições)');
-      lines.push('• Hipo: ' + st.hypo + ' | Hiper: ' + st.hyper);
-    } else {
-      lines.push('Sem registros de glicose no período.');
-    }
-    lines.push('');
-    lines.push('*Medicação:* ' + r.taken + '/' + r.planned + ' doses (' + (r.planned ? r.adherencePct + '%' : '—') + ')');
-    lines.push('*Carboidratos:* média ' + r.avgCarbs.toFixed(1) + ' g/dia');
-    if (r.glucoses.length) {
-      lines.push('');
-      lines.push('*Registros:*');
-      r.glucoses.slice(-30).forEach(function (g) {
-        var tagTxt = g.tag ? ' (' + TAG_LABELS[g.tag] + ')' : '';
-        lines.push('- ' + fmtDateTime(g.ts) + ': *' + g.value + ' mg/dL*' + tagTxt);
-      });
-    }
-    return lines.join('\n');
-  }
-
   function triggerBlobDownload(blob, filename) {
     try {
       var url = URL.createObjectURL(blob);
@@ -1364,67 +1427,30 @@
     } catch (e2) {}
   }
 
-  function openExternalUrl(url) {
-    var a = document.createElement('a');
-    a.href = url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () {
-      try { window.location.href = url; } catch (e) {}
-    }, 150);
-  }
-
-  function openWhatsappWithText(txt) {
-    var encoded = encodeURIComponent(txt);
-    var nativeUri = 'whatsapp://send?text=' + encoded;
-    var webUrl = 'https://api.whatsapp.com/send?text=' + encoded;
-    try {
-      window.location.href = nativeUri;
-    } catch (e) {}
-    setTimeout(function () {
-      openExternalUrl(webUrl);
-    }, 500);
-  }
-
-  function shareReportNative() {
+  function sharePdfFileOnly() {
     var blob = buildReportPdfBlob();
     var filename = 'relatorio-glicdiario-' + new Date().toISOString().slice(0, 10) + '.pdf';
-    var summaryTxt = buildWhatsappSummaryText();
-
-    function fallbackTextShare() {
-      if (navigator.share) {
-        navigator.share({
-          title: 'Relatório GlicDiário',
-          text: summaryTxt
-        }).catch(function () {
-          copyTextFallback(summaryTxt);
-          openWhatsappWithText(summaryTxt);
-        });
-      } else {
-        copyTextFallback(summaryTxt);
-        openWhatsappWithText(summaryTxt);
-      }
-    }
 
     try {
       var file = new File([blob], filename, { type: 'application/pdf' });
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({
-          title: 'Relatório GlicDiário',
-          text: 'Relatório de glicemia - GlicDiário',
-          files: [file]
-        }).catch(function (err) {
-          if (err && err.name === 'AbortError') return;
-          fallbackTextShare();
-        });
-        return;
+      if (navigator.share) {
+        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+          navigator.share({
+            title: 'Relatório GlicDiário (PDF)',
+            files: [file]
+          }).catch(function (err) {
+            if (err && err.name === 'AbortError') return;
+            triggerBlobDownload(blob, filename);
+            toast('PDF salvo em Downloads (' + filename + '). Anexe o arquivo pelo clipe no WhatsApp!');
+          });
+          return;
+        }
       }
     } catch (e) {}
 
-    fallbackTextShare();
+    // Se o WebView não suportar envio direto de arquivo via Web Share, salva o PDF em Downloads
+    triggerBlobDownload(blob, filename);
+    toast('PDF salvo em Downloads (' + filename + '). Abra em Arquivos/PDF para imprimir ou anexar no WhatsApp!');
   }
 
   $('#btn-export-pdf').addEventListener('click', function () {
@@ -1439,20 +1465,14 @@
   });
 
   $('#btn-pdf-share').addEventListener('click', function () {
-    shareReportNative();
+    sharePdfFileOnly();
   });
 
   $('#btn-pdf-download').addEventListener('click', function () {
     var blob = buildReportPdfBlob();
     var filename = 'relatorio-glicdiario-' + new Date().toISOString().slice(0, 10) + '.pdf';
     triggerBlobDownload(blob, filename);
-    toast('Tentando salvar o PDF... Se não iniciar, use Compartilhar.');
-  });
-
-  $('#btn-pdf-whatsapp-text').addEventListener('click', function () {
-    var txt = buildWhatsappSummaryText();
-    copyTextFallback(txt);
-    openWhatsappWithText(txt);
+    toast('Arquivo PDF salvo em Downloads: ' + filename);
   });
 
   $('#btn-pdf-print').addEventListener('click', function () {
@@ -1495,7 +1515,6 @@
       navigator.share({ title: 'Backup GlicDiário', text: txt }).catch(function () {});
     } else {
       copyTextFallback(txt);
-      openWhatsappWithText(txt);
     }
   });
 
@@ -1599,6 +1618,7 @@
     renderGlucoseList();
     drawChart('glu-chart', parseInt($('#glu-chart-period').value, 10));
     renderUpcoming('upcoming-doses');
+    renderDoseMedSelect();
     renderMedList();
     renderDoseHistory();
     renderMeals();
@@ -1616,10 +1636,12 @@
     var now = toLocalInputValue(new Date());
     var glu = $('#glu-datetime'); if (glu && !glu.value) glu.value = now;
     var meal = $('#meal-datetime'); if (meal && !meal.value) meal.value = now;
+    var dose = $('#dose-datetime'); if (dose && !dose.value) dose.value = now;
   }
 
   $('#form-glucose').addEventListener('submit', addGlucose);
   $('#form-med').addEventListener('submit', addMed);
+  $('#form-dose-manual').addEventListener('submit', addManualDose);
   $('#form-meal').addEventListener('submit', addMeal);
 
   var resizeTimer;
