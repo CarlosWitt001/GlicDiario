@@ -244,12 +244,15 @@
         </form>
       </div>
 
-      <div class="card">
-        <h3>Cadastrar medicação</h3>
+      <div class="card" id="card-form-med">
+        <div class="card-header">
+          <h3 id="form-med-title">Cadastrar medicação</h3>
+          <button type="button" id="btn-cancel-edit-med" class="btn btn-ghost btn-small hidden">Cancelar edição</button>
+        </div>
         <form id="form-med" class="form-stack" novalidate>
           <div class="form-row">
             <label for="med-name">Nome *</label>
-            <input type="text" id="med-name" maxlength="60" placeholder="Ex: Metformina ou Insulina NPH" required />
+            <input type="text" id="med-name" maxlength="60" placeholder="Ex: Insulina NPH (Manhã)" required />
             <span class="field-error" data-error-for="med-name"></span>
           </div>
           <div class="form-row form-row-inline">
@@ -257,17 +260,21 @@
               <label for="med-type">Tipo</label>
               <select id="med-type">
                 <option value="oral">Oral</option>
-                <option value="insulina">Insulina</option>
+                <option value="insulina" selected>Insulina</option>
               </select>
             </div>
             <div>
               <label for="med-dose">Dose</label>
-              <input type="number" id="med-dose" inputmode="decimal" min="0" step="0.5" placeholder="Ex: 500" />
+              <input type="number" id="med-dose" inputmode="decimal" min="0" step="0.5" placeholder="Ex: 14" />
             </div>
             <div>
               <label for="med-unit">Unidade</label>
-              <input type="text" id="med-unit" maxlength="12" placeholder="mg / UI" />
+              <input type="text" id="med-unit" maxlength="12" placeholder="UI / mg" />
             </div>
+          </div>
+          <div class="form-row">
+            <label for="med-start-date">Início deste esquema (para cálculo de aderência)</label>
+            <input type="date" id="med-start-date" />
           </div>
           <div class="form-row">
             <label>Horários</label>
@@ -283,7 +290,7 @@
               <span>Medicação ativa</span>
             </label>
           </div>
-          <button type="submit" class="btn btn-primary">Salvar medicação</button>
+          <button type="submit" id="btn-submit-med" class="btn btn-primary">Salvar medicação</button>
         </form>
       </div>
 
@@ -297,7 +304,10 @@
       </div>
 
       <div class="card">
-        <h3>Histórico de doses</h3>
+        <div class="card-header">
+          <h3>Histórico de doses</h3>
+          <button type="button" id="btn-clear-doses" class="btn btn-ghost btn-small hidden">Limpar histórico</button>
+        </div>
         <ul id="dose-history" class="record-list"></ul>
         <p id="dose-empty" class="empty-msg">Nenhuma dose registrada.</p>
       </div>
@@ -456,7 +466,7 @@
         <button id="pdf-modal-close" type="button" class="icon-btn-dark" aria-label="Fechar">×</button>
       </div>
       <p class="settings-note" style="margin-top:0;margin-bottom:14px">
-        Gera um arquivo <strong>.PDF</strong> com o resumo do período e toda a tabela de glicemias pronto para enviar ou imprimir.
+        Gera um arquivo <strong>.PDF</strong> com o resumo do período, esquema de medicações e tabela de glicemias pronto para enviar ou imprimir.
       </p>
       <div class="form-stack">
         <button id="btn-pdf-share" type="button" class="btn btn-primary">Compartilhar arquivo PDF (WhatsApp, E-mail, Drive...)</button>
@@ -474,7 +484,7 @@
         <button id="backup-export-close" type="button" class="icon-btn-dark" aria-label="Fechar">×</button>
       </div>
       <p class="settings-note" style="margin-top:0;margin-bottom:8px">
-        Toque em <strong>Copiar texto</strong> para guardar nas Notas ou enviar para você mesmo no WhatsApp, ou tente baixar o arquivo JSON.
+        Toque em <strong>Copiar texto</strong> para guardar nas Notas ou enviar para você mesmo no WhatsApp, ou baixe o arquivo <strong>.JSON</strong>.
       </p>
       <textarea id="backup-export-text" class="code-textarea" readonly rows="8"></textarea>
       <div class="btn-row">
@@ -493,7 +503,7 @@
         <button id="backup-import-close" type="button" class="icon-btn-dark" aria-label="Fechar">×</button>
       </div>
       <p class="settings-note" style="margin-top:0;margin-bottom:8px">
-        Cole o texto do backup copiado anteriormente ou selecione um arquivo <strong>.json</strong>.
+        Cole o texto do backup copiado anteriormente ou selecione um arquivo <strong>.json</strong> salvo antes.
       </p>
       <textarea id="backup-import-text" class="code-textarea" rows="7" placeholder='Cole aqui o conteúdo do backup {"app":"GlicDiário"...}'></textarea>
       <div class="btn-row">
