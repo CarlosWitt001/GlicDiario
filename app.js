@@ -2,7 +2,7 @@
    GlicDiário - app.js
    100% local (localStorage), offline, tema claro/escuro,
    métricas e gráficos 3D, gerador de PDF nativo em JS,
-   edição/exclusão no histórico de doses e aderência dinâmica.
+   envio direto para WhatsApp e layout simétrico.
    ============================================================ */
 (function () {
   'use strict';
@@ -837,10 +837,12 @@
       var dayLabel = item.dayOffset === 1 ? ' (amanhã)' : '';
       var doseLabel = med.dose ? med.dose + ' ' + med.unit : '—';
       div.innerHTML =
-        '<div class="upcoming-time">' + item.scheduledTime + '</div>' +
-        '<div class="upcoming-info">' +
-          '<div class="upcoming-name">' + escapeHtml(med.name) + dayLabel + '</div>' +
-          '<div class="upcoming-dose">' + MED_TYPE_LABELS[med.type] + ' · dose: ' + doseLabel + '</div>' +
+        '<div class="upcoming-top">' +
+          '<div class="upcoming-time">' + item.scheduledTime + '</div>' +
+          '<div class="upcoming-info">' +
+            '<div class="upcoming-name">' + escapeHtml(med.name) + dayLabel + '</div>' +
+            '<div class="upcoming-dose">' + MED_TYPE_LABELS[med.type] + ' · dose: ' + doseLabel + '</div>' +
+          '</div>' +
         '</div>' +
         '<div class="upcoming-actions">' +
           (rec ? '<span class="status-badge ' + status + '">' + DOSE_STATUS_LABELS[status] + ' (' + fmtTime(rec.ts) + ')</span>' :
@@ -1254,7 +1256,6 @@
     var taken = takenDoses.length;
     var skipped = skippedDoses.length;
 
-    // Calcula doses previstas considerando a data de início de cada medicação/esquema e sem cobrar dias futuros
     var planned = 0;
     var fDay = startOfDay(range.from).getTime();
     var endDay = startOfDay(new Date(effectiveEnd)).getTime();
@@ -1267,7 +1268,6 @@
           medStartMs = parsedStart;
         }
       } else {
-        // Se for cadastro antigo sem startDate, usa a primeira dose registrada desta medicação (ou hoje)
         var medDoses = state.doses.filter(function (d) { return d.medId === m.id; });
         if (medDoses.length) {
           var firstTs = medDoses.reduce(function (min, d) {
@@ -1286,16 +1286,8 @@
       }
     });
 
-    // Garante que previstas nunca seja menor que tomadas no período
     if (planned < taken) planned = taken;
     var adherencePct = planned ? Math.min(100, Math.round((taken / planned) * 100)) : 0;
-
-    // Soma total de unidades aplicadas no período (ex: UI de insulina)
-    var totalUnits = takenDoses.reduce(function (acc, d) {
-      var med = state.meds.find(function (m) { return m.id === d.medId; });
-      var doseVal = d.dose || (med ? med.dose : 0) || 0;
-      return acc + doseVal;
-    }, 0);
 
     var carbsByDay = {};
     meals.forEach(function (m) {
@@ -1317,7 +1309,6 @@
       taken: taken,
       skipped: skipped,
       adherencePct: adherencePct,
-      totalUnits: totalUnits,
       periodDoses: periodDoses,
       avgCarbs: avgCarbs,
       totalCarbs: totalCarbs
@@ -1395,7 +1386,7 @@
   }
 
   // ============================================================
-  //  GERADOR DE PDF NATIVO (100% OFFLINE) + COMPARTILHAMENTO DE ARQUIVO
+  //  GERADOR DE PDF NATIVO + WHATSAPP DIRETO
   // ============================================================
   function toWinAnsiByteStr(str) {
     var s = String(str || '').replace(/[–—]/g, '-').replace(/[•·]/g, '-');
@@ -1403,7 +1394,7 @@
     for (var i = 0; i < s.length; i++) {
       var code = s.charCodeAt(i);
       if (code === 0x20AC) code = 0x80;
-      else if (code > 255) code = 63; // '?'
+      else if (code > 255) code = 63;
       var ch = String.fromCharCode(code);
       if (ch === '\\' || ch === '(' || ch === ')') out += '\\' + ch;
       else if (code >= 32) out += ch;
@@ -1411,7 +1402,7 @@
     return out;
   }
 
-  function buildReportPdfBlob() {
+  function buildReportPdfBytes() {
     var r = getReportData();
     var st = r.st;
     var pages = [];
@@ -1435,7 +1426,6 @@
       cur.push('0.80 0.85 0.88 RG\n0.6 w\n40 ' + y + ' m\n555 ' + y + ' l\nS');
     }
 
-    // Cabeçalho
     addText('GlicDiário - Relatório de Acompanhamento', 40, 16, true, '0.05 0.58 0.53');
     y -= 18;
     addText('Período: ' + fmtDate(r.range.from.toISOString()) + ' até ' + fmtDate(r.range.to.toISOString()) +
@@ -1444,7 +1434,6 @@
     addLine();
     y -= 18;
 
-    // Resumo de glicose
     addText('1. Resumo de Glicose', 40, 12, true, '0.06 0.46 0.43');
     y -= 16;
     if (!st) {
@@ -1459,7 +1448,6 @@
       y -= 18;
     }
 
-    // Medicação & Carboidratos
     addText('2. Medicação e Carboidratos', 40, 12, true, '0.06 0.46 0.43');
     y -= 16;
     addText('Doses previstas: ' + r.planned + '  |  Tomadas: ' + r.taken + '  |  Ignoradas: ' + r.skipped +
@@ -1478,7 +1466,6 @@
       '  |  Total: ' + r.totalCarbs.toFixed(1) + ' g', 40, 10, false);
     y -= 18;
 
-    // Tabela de registros
     addText('3. Tabela de Registros de Glicose (' + r.glucoses.length + ')', 40, 12, true, '0.06 0.46 0.43');
     y -= 16;
     if (!r.glucoses.length) {
@@ -1550,63 +1537,66 @@
     for (var b = 0; b < pdfStr.length; b++) {
       bytes[b] = pdfStr.charCodeAt(b) & 0xff;
     }
-    return new Blob([bytes], { type: 'application/pdf' });
+    return bytes;
   }
 
-  function triggerBlobDownload(blob, filename) {
-    try {
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 2500);
-    } catch (e) {}
-
-    try {
-      var reader = new FileReader();
-      reader.onloadend = function () {
-        if (!reader.result) return;
-        var a2 = document.createElement('a');
-        a2.href = reader.result;
-        a2.download = filename;
-        document.body.appendChild(a2);
-        a2.click();
-        a2.remove();
-      };
-      reader.readAsDataURL(blob);
-    } catch (e2) {}
+  function buildReportPdfDataUrl() {
+    var bytes = buildReportPdfBytes();
+    var binary = '';
+    for (var i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return 'data:application/pdf;base64,' + btoa(binary);
   }
 
-  function sharePdfFileOnly() {
-    var blob = buildReportPdfBlob();
+  function buildReportPdfBlob() {
+    return new Blob([buildReportPdfBytes()], { type: 'application/pdf' });
+  }
+
+  function buildWhatsappReportText() {
+    var r = getReportData();
+    var st = r.st;
+    var lines = [];
+    lines.push('*GlicDiário - Relatório de Acompanhamento*');
+    lines.push('Período: ' + fmtDate(r.range.from.toISOString()) + ' até ' + fmtDate(r.range.to.toISOString()) + ' (' + r.daysCount + ' dias)');
+    lines.push('');
+    if (st) {
+      lines.push('*Resumo de Glicose:*');
+      lines.push('• Média: ' + st.avg + ' mg/dL (Mín: ' + st.min + ' | Máx: ' + st.max + ')');
+      lines.push('• No alvo (' + state.settings.targetLow + '–' + state.settings.targetHigh + ' mg/dL): ' + st.inTargetPct + '% (' + st.count + ' medições)');
+      lines.push('• Hipoglicemias: ' + st.hypo + ' | Hiperglicemias: ' + st.hyper);
+      lines.push('');
+    }
+    lines.push('*Medicação:*');
+    lines.push('• Aderência: ' + (r.planned ? r.adherencePct + '%' : '—') + ' (' + r.taken + ' tomadas de ' + r.planned + ' previstas)');
+    if (r.activeMeds.length) {
+      r.activeMeds.forEach(function (m) {
+        var dTxt = m.dose ? (m.dose + ' ' + m.unit) : '';
+        lines.push('• ' + m.name + ': ' + dTxt + ' às ' + (m.times || []).join(', '));
+      });
+    }
+    if (r.glucoses.length) {
+      lines.push('');
+      lines.push('*Últimas leituras de glicose:*');
+      r.glucoses.slice(-15).forEach(function (g) {
+        var tagTxt = g.tag ? ' (' + TAG_LABELS[g.tag] + ')' : '';
+        lines.push('• ' + fmtDateTime(g.ts) + ' — *' + g.value + ' mg/dL*' + tagTxt);
+      });
+    }
+    return lines.join('\n');
+  }
+
+  function preparePdfDownloadLink() {
+    var link = $('#btn-pdf-download-link');
+    if (!link) return;
     var filename = 'relatorio-glicdiario-' + new Date().toISOString().slice(0, 10) + '.pdf';
-
-    try {
-      var file = new File([blob], filename, { type: 'application/pdf' });
-      if (navigator.share) {
-        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-          navigator.share({
-            title: 'Relatório GlicDiário (PDF)',
-            files: [file]
-          }).catch(function (err) {
-            if (err && err.name === 'AbortError') return;
-            triggerBlobDownload(blob, filename);
-            toast('PDF salvo em Downloads (' + filename + '). Anexe o arquivo pelo clipe no WhatsApp!');
-          });
-          return;
-        }
-      }
-    } catch (e) {}
-
-    triggerBlobDownload(blob, filename);
-    toast('PDF salvo em Downloads (' + filename + '). Abra em Arquivos/PDF para imprimir ou anexar no WhatsApp!');
+    link.setAttribute('download', filename);
+    link.href = buildReportPdfDataUrl();
   }
 
   $('#btn-export-pdf').addEventListener('click', function () {
     renderReport();
+    preparePdfDownloadLink();
     $('#pdf-modal').classList.remove('hidden');
   });
   $('#pdf-modal-close').addEventListener('click', function () {
@@ -1616,25 +1606,47 @@
     if (e.target === $('#pdf-modal')) $('#pdf-modal').classList.add('hidden');
   });
 
-  $('#btn-pdf-share').addEventListener('click', function () {
-    sharePdfFileOnly();
+  $('#btn-pdf-whatsapp').addEventListener('click', function () {
+    var txt = buildWhatsappReportText();
+    var encoded = encodeURIComponent(txt);
+    var waUrl = 'https://api.whatsapp.com/send?text=' + encoded;
+    window.open(waUrl, '_blank');
   });
 
-  $('#btn-pdf-download').addEventListener('click', function () {
+  $('#btn-pdf-share').addEventListener('click', function () {
     var blob = buildReportPdfBlob();
     var filename = 'relatorio-glicdiario-' + new Date().toISOString().slice(0, 10) + '.pdf';
-    triggerBlobDownload(blob, filename);
-    toast('Arquivo PDF salvo em Downloads: ' + filename);
+    try {
+      var file = new File([blob], filename, { type: 'application/pdf' });
+      if (navigator.share) {
+        navigator.share({
+          title: 'Relatório GlicDiário (PDF)',
+          files: [file]
+        }).catch(function () {});
+        return;
+      }
+    } catch (e) {}
+    // Fallback: abre o PDF no visualizador para compartilhar pelo sistema
+    var dataUrl = buildReportPdfDataUrl();
+    window.open(dataUrl, '_blank');
   });
 
-  $('#btn-pdf-print').addEventListener('click', function () {
+  $('#btn-pdf-download-link').addEventListener('click', function () {
+    toast('Iniciando download do arquivo PDF...');
+  });
+
+  $('#btn-pdf-open').addEventListener('click', function () {
     $('#pdf-modal').classList.add('hidden');
-    renderReport();
-    setTimeout(function () { window.print(); }, 150);
+    var dataUrl = buildReportPdfDataUrl();
+    var win = window.open(dataUrl, '_blank');
+    if (!win) {
+      renderReport();
+      setTimeout(function () { window.print(); }, 150);
+    }
   });
 
   // ============================================================
-  //  BACKUP EXPORTAR / IMPORTAR (MODAL COM COPIAR, COLAR E ARQUIVO)
+  //  BACKUP EXPORTAR / IMPORTAR
   // ============================================================
   function buildBackupJsonString() {
     var data = {
@@ -1672,9 +1684,14 @@
 
   $('#btn-download-backup').addEventListener('click', function () {
     var txt = $('#backup-export-text').value;
-    var blob = new Blob([txt], { type: 'application/json' });
-    triggerBlobDownload(blob, 'glicdiario-backup-' + new Date().toISOString().slice(0, 10) + '.json');
-    toast('Arquivo de backup .JSON salvo!');
+    var dataUrl = 'data:application/json;charset=utf-8,' + encodeURIComponent(txt);
+    var a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = 'glicdiario-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('Backup .JSON gerado!');
   });
 
   function processBackupJson(rawText) {
