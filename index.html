@@ -47,6 +47,92 @@
       text-align: center;
       white-space: nowrap;
     }
+
+    /* Grade de Macros (Calorias, Proteínas e Carboidratos) */
+    .macros-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .macro-box {
+      background: rgba(13, 148, 136, 0.08);
+      border: 1px solid rgba(13, 148, 136, 0.22);
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .macro-box.kcal {
+      background: rgba(234, 88, 12, 0.08);
+      border-color: rgba(234, 88, 12, 0.25);
+    }
+    .macro-box.prot {
+      background: rgba(37, 99, 235, 0.08);
+      border-color: rgba(37, 99, 235, 0.25);
+    }
+    .macro-val {
+      font-size: 1.25rem;
+      font-weight: 800;
+      line-height: 1.15;
+      color: var(--text, #0f172a);
+    }
+    .macro-box.kcal .macro-val { color: #ea580c; }
+    .macro-box.prot .macro-val { color: #2563eb; }
+    .macro-box.carb .macro-val { color: #0d9488; }
+    .macro-lbl {
+      font-size: 0.72rem;
+      font-weight: 600;
+      opacity: 0.8;
+      margin-top: 3px;
+    }
+    body.dark-mode .macro-box.kcal .macro-val { color: #fb923c; }
+    body.dark-mode .macro-box.prot .macro-val { color: #60a5fa; }
+    body.dark-mode .macro-box.carb .macro-val { color: #2dd4bf; }
+
+    /* Tags de macros nos cards do cardápio e refeições */
+    .macro-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .macro-pill {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.16);
+    }
+    .macro-pill.kcal { color: #ea580c; background: rgba(234, 88, 12, 0.12); }
+    .macro-pill.prot { color: #2563eb; background: rgba(37, 99, 235, 0.12); }
+    .macro-pill.carb { color: #0d9488; background: rgba(13, 148, 136, 0.12); }
+    body.dark-mode .macro-pill.kcal { color: #fb923c; }
+    body.dark-mode .macro-pill.prot { color: #60a5fa; }
+    body.dark-mode .macro-pill.carb { color: #2dd4bf; }
+
+    .menu-day-header {
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .menu-day-totals {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.3);
+    }
+    .menu-day-lines {
+      white-space: pre-wrap;
+      line-height: 1.45;
+    }
+    .auto-calc-hint {
+      font-size: 0.78rem;
+      color: #0d9488;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+    body.dark-mode .auto-calc-hint { color: #2dd4bf; }
   </style>
 </head>
 <body>
@@ -121,14 +207,24 @@
 
       <div class="card carbs-summary-card">
         <div class="card-header">
-          <h3>Carboidratos hoje</h3>
+          <h3>Alimentação hoje</h3>
           <button class="btn btn-primary btn-small" data-goto="alimentacao">+ Refeição</button>
         </div>
-        <div class="carbs-today">
-          <span id="dash-carbs-total" class="carbs-number">0</span>
-          <span class="carbs-unit">g de carboidratos hoje</span>
+        <div class="macros-grid">
+          <div class="macro-box kcal">
+            <div id="dash-kcal-total" class="macro-val">0</div>
+            <div class="macro-lbl">kcal hoje</div>
+          </div>
+          <div class="macro-box prot">
+            <div id="dash-prot-total" class="macro-val">0g</div>
+            <div class="macro-lbl">Proteínas</div>
+          </div>
+          <div class="macro-box carb">
+            <div id="dash-carbs-total" class="macro-val">0g</div>
+            <div class="macro-lbl">Carboidratos</div>
+          </div>
         </div>
-        <div id="dash-meals-today" class="meal-mini-list"></div>
+        <div id="dash-meals-today" class="meal-mini-list" style="margin-top:10px"></div>
       </div>
 
       <div class="card">
@@ -356,9 +452,22 @@
       <h2 class="screen-title">Alimentação</h2>
 
       <div class="card carbs-summary-card">
-        <div class="carbs-today big">
-          <span id="meal-carbs-total" class="carbs-number">0</span>
-          <span class="carbs-unit">g de carboidratos hoje</span>
+        <div class="card-header" style="margin-bottom:4px">
+          <h3>Totais consumidos hoje</h3>
+        </div>
+        <div class="macros-grid">
+          <div class="macro-box kcal">
+            <div id="meal-kcal-total" class="macro-val">0</div>
+            <div class="macro-lbl">kcal hoje</div>
+          </div>
+          <div class="macro-box prot">
+            <div id="meal-prot-total" class="macro-val">0g</div>
+            <div class="macro-lbl">Proteínas</div>
+          </div>
+          <div class="macro-box carb">
+            <div id="meal-carbs-total" class="macro-val">0g</div>
+            <div class="macro-lbl">Carboidratos</div>
+          </div>
         </div>
       </div>
 
@@ -378,14 +487,25 @@
             <span class="field-error" data-error-for="meal-type"></span>
           </div>
           <div class="form-row">
-            <label for="meal-carbs">Carboidratos (g) *</label>
-            <input type="number" id="meal-carbs" inputmode="decimal" min="0" max="500" step="1" placeholder="Ex: 45" required />
-            <span class="field-error" data-error-for="meal-carbs"></span>
+            <label for="meal-desc">Alimentos e gramagem (cálculo automático)</label>
+            <input type="text" id="meal-desc" maxlength="240" placeholder="Ex: 150g frango grelhado, 120g arroz, 2 ovos" />
+            <div id="meal-auto-preview" class="auto-calc-hint hidden"></div>
           </div>
-          <div class="form-row">
-            <label for="meal-desc">Descrição</label>
-            <input type="text" id="meal-desc" maxlength="160" placeholder="Ex: arroz integral, frango grelhado e salada" />
+          <div class="form-row form-row-inline">
+            <div>
+              <label for="meal-kcal">Calorias (kcal)</label>
+              <input type="number" id="meal-kcal" inputmode="decimal" min="0" max="5000" step="1" placeholder="Auto" />
+            </div>
+            <div>
+              <label for="meal-protein">Proteína (g)</label>
+              <input type="number" id="meal-protein" inputmode="decimal" min="0" max="500" step="0.5" placeholder="Auto" />
+            </div>
+            <div>
+              <label for="meal-carbs">Carboidratos (g) *</label>
+              <input type="number" id="meal-carbs" inputmode="decimal" min="0" max="500" step="0.5" placeholder="Auto" required />
+            </div>
           </div>
+          <span class="field-error" data-error-for="meal-carbs"></span>
           <div class="form-row">
             <label for="meal-datetime">Data e hora *</label>
             <input type="datetime-local" id="meal-datetime" required />
@@ -406,14 +526,14 @@
 
       <div class="card">
         <div class="card-header">
-          <h3>Cardápio semanal</h3>
+          <h3>Cardápio semanal (com cálculo automático)</h3>
         </div>
         <div class="menu-actions">
           <button id="btn-menu-import" type="button" class="btn btn-primary">Importar cardápio da semana</button>
           <button id="btn-menu-clear" type="button" class="btn btn-ghost hidden">Apagar cardápio</button>
         </div>
         <div id="menu-week-list"></div>
-        <p id="menu-empty" class="empty-msg">Nenhum cardápio importado ainda. Cole o cardápio semanal enviado pelo nutricionista.</p>
+        <p id="menu-empty" class="empty-msg">Nenhum cardápio importado ainda. Cole o cardápio semanal com a gramagem dos alimentos que o app calcula calorias, proteínas e carboidratos automaticamente.</p>
       </div>
     </section>
 
@@ -630,12 +750,12 @@
         <button id="menu-close" type="button" class="icon-btn-dark" aria-label="Fechar">×</button>
       </div>
       <div class="form-row">
-        <label for="menu-paste">Cole abaixo o texto completo do cardápio semanal:</label>
-        <textarea id="menu-paste" rows="9" placeholder="Exemplo:&#10;Segunda-feira:&#10;Café: pão integral + café sem açúcar&#10;Almoço: arroz, feijão, frango grelhado e salada&#10;&#10;Terça-feira:&#10;..."></textarea>
+        <label for="menu-paste">Cole abaixo o texto completo do cardápio semanal (com gramagem):</label>
+        <textarea id="menu-paste" rows="9" placeholder="Exemplo:&#10;Segunda-feira:&#10;Café: 2 ovos mexidos, 50g aveia, 200ml leite desnatado&#10;Almoço: 150g frango grelhado, 120g arroz, 100g brócolis&#10;Jantar: 150g patinho moído, 100g abobrinha, 80g cenoura&#10;&#10;Terça-feira:&#10;..."></textarea>
       </div>
-      <p class="settings-note">O texto será separado automaticamente por dia da semana (segunda a domingo).</p>
+      <p class="settings-note">O app separa por dia da semana e soma automaticamente <strong>calorias (kcal)</strong>, <strong>proteínas (g)</strong> e <strong>carboidratos (g)</strong> pela gramagem de cada alimento.</p>
       <div class="btn-row">
-        <button id="menu-import-confirm" type="button" class="btn btn-primary">Importar</button>
+        <button id="menu-import-confirm" type="button" class="btn btn-primary">Importar e calcular</button>
         <button id="menu-cancel" type="button" class="btn btn-ghost">Cancelar</button>
       </div>
     </div>
