@@ -1,8 +1,8 @@
 /* ============================================================
    GlicDiário - app.js
    100% local (localStorage), offline, tema claro/escuro,
-   métricas e gráficos 3D, gerador de PDF nativo em JS,
-   envio direto para WhatsApp e layout simétrico.
+   métricas e gráficos 3D, cálculo automático de calorias,
+   proteínas e carboidratos por gramagem, PDF nativo e WhatsApp.
    ============================================================ */
 (function () {
   'use strict';
@@ -29,6 +29,160 @@
   };
   var MED_TYPE_LABELS = { oral: 'Oral', insulina: 'Insulina' };
   var DOSE_STATUS_LABELS = { taken: 'Tomada', skipped: 'Ignorada', pending: 'Pendente' };
+
+  // ============================================================
+  //  TABELA NUTRICIONAL EMBUTIDA (por 100g ou 100ml + peso unitário)
+  // ============================================================
+  var FOOD_DB = [
+    // Proteínas animais & ovos
+    { keys: ['peito de frango', 'frango grelhado', 'frango desfiado', 'file de frango', 'frango'], kcal: 159, prot: 32.0, carb: 0.0, unitG: 120 },
+    { keys: ['coxa de frango', 'sobrecoxa'], kcal: 215, prot: 26.0, carb: 0.0, unitG: 100 },
+    { keys: ['patinho', 'carne moida', 'carne bovina', 'carne grelhada', 'bife', 'alcatra', 'coxao mole', 'musculo', 'carne'], kcal: 219, prot: 31.9, carb: 0.0, unitG: 120 },
+    { keys: ['lombo suino', 'porco', 'bisteca'], kcal: 210, prot: 27.0, carb: 0.0, unitG: 120 },
+    { keys: ['tilapia', 'peixe', 'salmao', 'merluza', 'atum', 'sardinha'], kcal: 145, prot: 26.0, carb: 0.0, unitG: 120 },
+    { keys: ['ovo cozido', 'ovo mexido', 'ovo frito', 'ovos', 'ovo', 'omelete'], kcal: 146, prot: 13.3, carb: 0.6, unitG: 50 },
+    { keys: ['clara de ovo', 'claras'], kcal: 52, prot: 11.0, carb: 0.7, unitG: 35 },
+    { keys: ['whey protein', 'whey'], kcal: 380, prot: 80.0, carb: 6.0, unitG: 30 },
+
+    // Laticínios & queijos
+    { keys: ['leite desnatado'], kcal: 35, prot: 3.4, carb: 4.9, unitG: 200 },
+    { keys: ['leite semidesnatado'], kcal: 47, prot: 3.3, carb: 4.8, unitG: 200 },
+    { keys: ['leite integral', 'leite'], kcal: 61, prot: 3.2, carb: 4.7, unitG: 200 },
+    { keys: ['iogurte natural desnatado', 'iogurte desnatado'], kcal: 41, prot: 4.1, carb: 5.5, unitG: 170 },
+    { keys: ['iogurte natural', 'iogurte grego', 'iogurte'], kcal: 61, prot: 4.5, carb: 5.0, unitG: 170 },
+    { keys: ['queijo minas frescal', 'queijo minas', 'ricota', 'cottage'], kcal: 165, prot: 14.0, carb: 3.0, unitG: 30 },
+    { keys: ['queijo mussarela', 'mussarela', 'queijo prato', 'queijo'], kcal: 330, prot: 22.6, carb: 3.0, unitG: 20 },
+    { keys: ['requeijao light'], kcal: 180, prot: 9.0, carb: 3.5, unitG: 30 },
+    { keys: ['requeijao'], kcal: 257, prot: 9.6, carb: 2.4, unitG: 30 },
+
+    // Cereais, farinhas, raízes & pães
+    { keys: ['arroz integral'], kcal: 124, prot: 2.6, carb: 25.8, unitG: 100 },
+    { keys: ['arroz branco', 'arroz'], kcal: 128, prot: 2.5, carb: 28.1, unitG: 100 },
+    { keys: ['feijao preto', 'feijao carioca', 'feijao'], kcal: 76, prot: 4.8, carb: 13.6, unitG: 80 },
+    { keys: ['lentilha', 'grao de bico'], kcal: 93, prot: 6.3, carb: 16.3, unitG: 80 },
+    { keys: ['farinha de aveia', 'aveia em flocos', 'farelo de aveia', 'aveia'], kcal: 394, prot: 13.9, carb: 66.6, unitG: 30 },
+    { keys: ['goma de tapioca', 'tapioca'], kcal: 240, prot: 0.2, carb: 60.0, unitG: 50 },
+    { keys: ['flocao de milho', 'flocao', 'cuscuz'], kcal: 355, prot: 7.5, carb: 78.0, unitG: 50 },
+    { keys: ['pao integral'], kcal: 253, prot: 9.4, carb: 49.9, unitG: 25 },
+    { keys: ['pao frances', 'pao de forma', 'pao'], kcal: 289, prot: 8.0, carb: 58.6, unitG: 50 },
+    { keys: ['macarrao integral', 'macarrao', 'massa'], kcal: 125, prot: 4.5, carb: 25.0, unitG: 100 },
+    { keys: ['batata doce'], kcal: 77, prot: 0.6, carb: 18.4, unitG: 100 },
+    { keys: ['batata inglesa', 'pure de batata', 'batata'], kcal: 52, prot: 1.2, carb: 11.9, unitG: 100 },
+    { keys: ['mandioca', 'aipim', 'macaxeira'], kcal: 125, prot: 0.6, carb: 30.1, unitG: 100 },
+
+    // Legumes, verduras & saladas
+    { keys: ['brocolis'], kcal: 25, prot: 2.1, carb: 4.4, unitG: 80 },
+    { keys: ['abobrinha'], kcal: 15, prot: 1.1, carb: 3.0, unitG: 80 },
+    { keys: ['cenoura'], kcal: 30, prot: 0.8, carb: 6.7, unitG: 60 },
+    { keys: ['tomate cereja', 'tomate'], kcal: 15, prot: 1.1, carb: 3.1, unitG: 50 },
+    { keys: ['alface', 'rucula', 'folhas', 'salada verde', 'salada'], kcal: 14, prot: 1.3, carb: 2.4, unitG: 50 },
+    { keys: ['couve-flor', 'couve flor', 'couve', 'repolho', 'espinafre'], kcal: 22, prot: 1.9, carb: 4.2, unitG: 60 },
+    { keys: ['chuchu', 'pepino', 'vagem', 'berinjela', 'pimentao'], kcal: 19, prot: 0.9, carb: 4.3, unitG: 70 },
+    { keys: ['abobora', 'cabotia'], kcal: 48, prot: 1.4, carb: 10.8, unitG: 80 },
+
+    // Frutas
+    { keys: ['banana prata', 'banana nanica', 'banana'], kcal: 98, prot: 1.3, carb: 26.0, unitG: 70 },
+    { keys: ['maca'], kcal: 56, prot: 0.3, carb: 15.2, unitG: 130 },
+    { keys: ['mamao papaia', 'mamao'], kcal: 40, prot: 0.5, carb: 10.4, unitG: 140 },
+    { keys: ['laranja', 'mexerica', 'bergamota'], kcal: 46, prot: 0.9, carb: 11.5, unitG: 140 },
+    { keys: ['morango', 'morangos'], kcal: 30, prot: 0.9, carb: 6.8, unitG: 100 },
+    { keys: ['melancia', 'melao'], kcal: 33, prot: 0.9, carb: 8.1, unitG: 150 },
+    { keys: ['abacate'], kcal: 96, prot: 1.2, carb: 6.0, unitG: 50 },
+    { keys: ['uva', 'abacaxi', 'manga', 'pera'], kcal: 54, prot: 0.6, carb: 14.0, unitG: 100 },
+
+    // Gorduras, castanhas & extras
+    { keys: ['azeite de oliva', 'azeite', 'oleo'], kcal: 884, prot: 0.0, carb: 0.0, unitG: 8 },
+    { keys: ['manteiga', 'margarina'], kcal: 726, prot: 0.4, carb: 0.1, unitG: 10 },
+    { keys: ['pasta de amendoim', 'amendoim'], kcal: 589, prot: 25.0, carb: 20.0, unitG: 15 },
+    { keys: ['castanha do para', 'castanha de caju', 'nozes', 'castanha'], kcal: 640, prot: 15.0, carb: 15.0, unitG: 15 },
+    { keys: ['cafe sem acucar', 'cafe preto', 'cafe'], kcal: 2, prot: 0.1, carb: 0.3, unitG: 100 }
+  ];
+
+  function normFoodStr(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  }
+
+  function findFoodEntry(chunkNorm) {
+    var best = null;
+    var bestLen = 0;
+    for (var i = 0; i < FOOD_DB.length; i++) {
+      var item = FOOD_DB[i];
+      for (var k = 0; k < item.keys.length; k++) {
+        var key = item.keys[k];
+        if (chunkNorm.indexOf(key) !== -1 && key.length > bestLen) {
+          best = item;
+          bestLen = key.length;
+        }
+      }
+    }
+    return best;
+  }
+
+  function calculateNutritionFromText(text) {
+    var raw = String(text || '').trim();
+    if (!raw) return { kcal: 0, prot: 0, carb: 0, matchedItems: 0 };
+
+    // Quebra por vírgula, ponto-e-vírgula, quebra de linha, "+", " e " ou " com "
+    var parts = raw.split(/[\n,;+]+|\be\b|\bcom\b/i);
+    var totalKcal = 0;
+    var totalProt = 0;
+    var totalCarb = 0;
+    var matched = 0;
+
+    for (var i = 0; i < parts.length; i++) {
+      var seg = parts[i].trim();
+      if (!seg) continue;
+      var norm = normFoodStr(seg);
+      var food = findFoodEntry(norm);
+      if (!food) continue;
+
+      var grams = 0;
+      // 1) Procura peso/volume explícito: 150g, 150 g, 150gr, 200ml, 0.5kg
+      var mWeight = norm.match(/(\d+(?:[.,]\d+)?)\s*(kg|g|gr|gramas|ml|l)\b/);
+      if (mWeight) {
+        var num = parseFloat(mWeight[1].replace(',', '.'));
+        var unit = mWeight[2];
+        if (unit === 'kg' || unit === 'l') grams = num * 1000;
+        else grams = num;
+      } else {
+        // 2) Procura medida caseira (colher, fatia, xícara, concha, unidade)
+        var mMeasure = norm.match(/(\d+(?:[.,]\d+)?)\s*(colher(?:es)?(?:\s+de\s+(?:sopa|cha))?|fatia(?:s)?|xicara(?:s)?|concha(?:s)?|unidade(?:s)?|scoop(?:s)?|pote(?:s)?)/);
+        if (mMeasure) {
+          var q = parseFloat(mMeasure[1].replace(',', '.'));
+          var mType = mMeasure[2];
+          var factorG = food.unitG || 50;
+          if (mType.indexOf('colher') !== -1) factorG = (mType.indexOf('cha') !== -1) ? 5 : 20;
+          else if (mType.indexOf('xicara') !== -1) factorG = 120;
+          else if (mType.indexOf('concha') !== -1) factorG = 80;
+          grams = q * factorG;
+        } else {
+          // 3) Procura número solto antes do alimento (ex: "2 ovos", "3 fatias", "1 banana")
+          var mCount = norm.match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s+[a-z]/);
+          if (mCount) {
+            var count = parseFloat(mCount[1].replace(',', '.'));
+            // Se o usuário digitou um número grande sem "g" (ex: "150 frango"), trata como gramas
+            grams = (count >= 25) ? count : count * (food.unitG || 100);
+          } else {
+            // 4) Sem número: usa 1 porção padrão
+            grams = food.unitG || 100;
+          }
+        }
+      }
+
+      var ratio = grams / 100;
+      totalKcal += food.kcal * ratio;
+      totalProt += food.prot * ratio;
+      totalCarb += food.carb * ratio;
+      matched++;
+    }
+
+    return {
+      kcal: Math.round(totalKcal),
+      prot: Math.round(totalProt * 10) / 10,
+      carb: Math.round(totalCarb * 10) / 10,
+      matchedItems: matched
+    };
+  }
 
   // ---------- Estado ----------
   var state = {
@@ -90,6 +244,10 @@
   function fmtTime(iso) {
     var d = new Date(iso);
     return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function fmtNum(v) {
+    var n = Number(v) || 0;
+    return (n % 1 !== 0) ? n.toFixed(1) : String(Math.round(n));
   }
   function toLocalInputValue(d) {
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
@@ -1050,28 +1208,73 @@
   });
 
   // ============================================================
-  //  ALIMENTAÇÃO
+  //  ALIMENTAÇÃO (CARBOIDRATOS, PROTEÍNAS E CALORIAS)
   // ============================================================
+  var mealManualOverride = { kcal: false, prot: false, carb: false };
+
+  $('#meal-kcal').addEventListener('input', function () { mealManualOverride.kcal = ($('#meal-kcal').value !== ''); });
+  $('#meal-protein').addEventListener('input', function () { mealManualOverride.prot = ($('#meal-protein').value !== ''); });
+  $('#meal-carbs').addEventListener('input', function () { mealManualOverride.carb = ($('#meal-carbs').value !== ''); });
+
+  $('#meal-desc').addEventListener('input', function () {
+    var txt = $('#meal-desc').value;
+    var hint = $('#meal-auto-preview');
+    var calc = calculateNutritionFromText(txt);
+    if (calc.matchedItems > 0) {
+      hint.textContent = 'Calculado pela gramagem: ' + calc.kcal + ' kcal · ' + fmtNum(calc.prot) + 'g proteína · ' + fmtNum(calc.carb) + 'g carboidrato';
+      hint.classList.remove('hidden');
+      if (!mealManualOverride.kcal) $('#meal-kcal').value = calc.kcal;
+      if (!mealManualOverride.prot) $('#meal-protein').value = calc.prot;
+      if (!mealManualOverride.carb) $('#meal-carbs').value = calc.carb;
+    } else {
+      hint.classList.add('hidden');
+      if (!mealManualOverride.kcal) $('#meal-kcal').value = '';
+      if (!mealManualOverride.prot) $('#meal-protein').value = '';
+      if (!mealManualOverride.carb) $('#meal-carbs').value = '';
+    }
+  });
+
   function addMeal(e) {
     e.preventDefault();
     var form = e.target;
     clearErrors(form);
     var type = $('#meal-type').value;
-    var carbs = parseFloat($('#meal-carbs').value);
     var desc = $('#meal-desc').value.trim();
+    var auto = calculateNutritionFromText(desc);
+
+    var rawKcal = $('#meal-kcal').value;
+    var rawProt = $('#meal-protein').value;
+    var rawCarb = $('#meal-carbs').value;
+
+    var kcal = (rawKcal !== '') ? parseFloat(rawKcal) : auto.kcal;
+    var protein = (rawProt !== '') ? parseFloat(rawProt) : auto.prot;
+    var carbs = (rawCarb !== '') ? parseFloat(rawCarb) : auto.carb;
     var dtStr = $('#meal-datetime').value;
+
     var ok = true;
     if (!type) { setError('meal-type', 'Selecione o tipo de refeição.'); ok = false; }
-    if (isNaN(carbs) || carbs < 0 || carbs > 500) { setError('meal-carbs', 'Informe carboidratos entre 0 e 500 g.'); ok = false; }
+    if (isNaN(carbs) || carbs < 0 || carbs > 500) { setError('meal-carbs', 'Informe os alimentos com gramagem ou os carboidratos (0 a 500 g).'); ok = false; }
     if (!dtStr) { setError('meal-datetime', 'Informe a data e hora.'); ok = false; }
     if (!ok) return;
-    state.meals.push({ id: uid(), ts: new Date(dtStr).toISOString(), type: type, carbs: carbs, desc: desc });
+
+    state.meals.push({
+      id: uid(),
+      ts: new Date(dtStr).toISOString(),
+      type: type,
+      kcal: isNaN(kcal) ? 0 : Math.round(kcal),
+      protein: isNaN(protein) ? 0 : Math.round(protein * 10) / 10,
+      carbs: Math.round(carbs * 10) / 10,
+      desc: desc
+    });
     save(KEYS.meals, state.meals);
     form.reset();
+    mealManualOverride = { kcal: false, prot: false, carb: false };
+    $('#meal-auto-preview').classList.add('hidden');
     setDefaultDateTime();
-    toast('Refeição salva.');
+    toast('Refeição salva (' + Math.round(kcal || 0) + ' kcal · ' + fmtNum(protein || 0) + 'g prot).');
     renderAll();
   }
+
   function deleteMeal(id) {
     askConfirm('Excluir esta refeição?', function () {
       state.meals = state.meals.filter(function (m) { return m.id !== id; });
@@ -1080,11 +1283,22 @@
       renderAll();
     });
   }
-  function carbsToday() {
+
+  function macrosToday() {
     var today = new Date();
-    return state.meals.filter(function (m) { return isSameDay(new Date(m.ts), today); })
-      .reduce(function (acc, m) { return acc + (m.carbs || 0); }, 0);
+    var list = state.meals.filter(function (m) { return isSameDay(new Date(m.ts), today); });
+    return list.reduce(function (acc, m) {
+      var fallback = (m.kcal == null || m.protein == null) ? calculateNutritionFromText(m.desc) : { kcal: 0, prot: 0 };
+      var k = (m.kcal != null) ? Number(m.kcal) : fallback.kcal;
+      var p = (m.protein != null) ? Number(m.protein) : fallback.prot;
+      var c = Number(m.carbs) || 0;
+      acc.kcal += k;
+      acc.prot += p;
+      acc.carbs += c;
+      return acc;
+    }, { kcal: 0, prot: 0, carbs: 0 });
   }
+
   function renderMeals() {
     var ul = $('#meal-list');
     var sorted = state.meals.slice().sort(function (a, b) { return new Date(b.ts) - new Date(a.ts); });
@@ -1094,31 +1308,52 @@
     sorted.slice(0, 100).forEach(function (m) {
       var li = document.createElement('li');
       li.className = 'record-item';
+      var fallback = (m.kcal == null || m.protein == null) ? calculateNutritionFromText(m.desc) : { kcal: 0, prot: 0 };
+      var k = (m.kcal != null) ? Number(m.kcal) : fallback.kcal;
+      var p = (m.protein != null) ? Number(m.protein) : fallback.prot;
+      var c = Number(m.carbs) || 0;
+
       var descHtml = m.desc ? '<div class="rec-sub">' + escapeHtml(m.desc) + '</div>' : '';
+      var pillsHtml = '<div class="macro-pills">' +
+        '<span class="macro-pill kcal">' + Math.round(k) + ' kcal</span>' +
+        '<span class="macro-pill prot">' + fmtNum(p) + 'g prot</span>' +
+        '<span class="macro-pill carb">' + fmtNum(c) + 'g carb</span>' +
+      '</div>';
+
       li.innerHTML =
         '<div class="rec-main">' +
           '<div class="rec-title">' + MEAL_LABELS[m.type] + ' · ' + fmtDateTime(m.ts) + '</div>' +
           descHtml +
+          pillsHtml +
         '</div>' +
-        '<div class="rec-value">' + m.carbs + ' <span style="font-size:0.75rem;font-weight:400">g</span></div>' +
         '<button class="del-btn" data-del-meal="' + m.id + '" aria-label="Excluir refeição" title="Excluir">' + trashIcon() + '</button>';
       ul.appendChild(li);
     });
     $all('[data-del-meal]', ul).forEach(function (b) {
       b.addEventListener('click', function () { deleteMeal(b.dataset.delMeal); });
     });
-    var total = carbsToday();
-    $('#meal-carbs-total').textContent = total.toFixed(total % 1 ? 1 : 0);
-    $('#dash-carbs-total').textContent = total.toFixed(total % 1 ? 1 : 0);
+
+    var tot = macrosToday();
+    $('#meal-kcal-total').textContent = Math.round(tot.kcal);
+    $('#meal-prot-total').textContent = fmtNum(tot.prot) + 'g';
+    $('#meal-carbs-total').textContent = fmtNum(tot.carbs) + 'g';
+
+    $('#dash-kcal-total').textContent = Math.round(tot.kcal);
+    $('#dash-prot-total').textContent = fmtNum(tot.prot) + 'g';
+    $('#dash-carbs-total').textContent = fmtNum(tot.carbs) + 'g';
 
     var mini = $('#dash-meals-today');
     var todayMeals = state.meals.filter(function (m) { return isSameDay(new Date(m.ts), new Date()); })
       .sort(function (a, b) { return new Date(a.ts) - new Date(b.ts); });
     mini.innerHTML = '';
     todayMeals.forEach(function (m) {
+      var fallback = (m.kcal == null || m.protein == null) ? calculateNutritionFromText(m.desc) : { kcal: 0, prot: 0 };
+      var k = (m.kcal != null) ? Number(m.kcal) : fallback.kcal;
+      var p = (m.protein != null) ? Number(m.protein) : fallback.prot;
       var div = document.createElement('div');
       div.className = 'meal-mini-item';
-      div.innerHTML = '<span>' + fmtTime(m.ts) + ' ' + MEAL_LABELS[m.type] + '</span><strong>' + m.carbs + ' g</strong>';
+      div.innerHTML = '<span>' + fmtTime(m.ts) + ' ' + MEAL_LABELS[m.type] + '</span>' +
+        '<strong>' + Math.round(k) + ' kcal · ' + fmtNum(p) + 'g prot · ' + fmtNum(m.carbs) + 'g carb</strong>';
       mini.appendChild(div);
     });
     if (!todayMeals.length) mini.innerHTML = '<p class="empty-msg" style="padding:4px 0">Nenhuma refeição hoje.</p>';
@@ -1289,14 +1524,13 @@
     if (planned < taken) planned = taken;
     var adherencePct = planned ? Math.min(100, Math.round((taken / planned) * 100)) : 0;
 
-    var carbsByDay = {};
+    var totalCarbs = 0, totalProt = 0, totalKcal = 0;
     meals.forEach(function (m) {
-      var k = fmtDate(m.ts);
-      carbsByDay[k] = (carbsByDay[k] || 0) + m.carbs;
+      var fallback = (m.kcal == null || m.protein == null) ? calculateNutritionFromText(m.desc) : { kcal: 0, prot: 0 };
+      totalKcal += (m.kcal != null) ? Number(m.kcal) : fallback.kcal;
+      totalProt += (m.protein != null) ? Number(m.protein) : fallback.prot;
+      totalCarbs += Number(m.carbs) || 0;
     });
-    var dayKeys = Object.keys(carbsByDay);
-    var avgCarbs = dayKeys.length ? (dayKeys.reduce(function (a, k) { return a + carbsByDay[k]; }, 0) / daysCount) : 0;
-    var totalCarbs = meals.reduce(function (a, m) { return a + m.carbs; }, 0);
 
     return {
       range: range,
@@ -1310,8 +1544,12 @@
       skipped: skipped,
       adherencePct: adherencePct,
       periodDoses: periodDoses,
-      avgCarbs: avgCarbs,
-      totalCarbs: totalCarbs
+      avgCarbs: totalCarbs / daysCount,
+      avgProt: totalProt / daysCount,
+      avgKcal: totalKcal / daysCount,
+      totalCarbs: totalCarbs,
+      totalProt: totalProt,
+      totalKcal: totalKcal
     };
   }
 
@@ -1358,11 +1596,12 @@
     }
     html += '</div>';
 
-    html += '<div class="report-section"><h3>Carboidratos</h3>';
+    html += '<div class="report-section"><h3>Alimentação (média diária no período)</h3>';
     html += '<div class="report-summary-grid">' +
-      rsItem('Média diária', r.avgCarbs.toFixed(1) + ' g') +
-      rsItem('Refeições registradas', r.meals.length) +
-      rsItem('Total no período', r.totalCarbs.toFixed(1) + ' g') +
+      rsItem('Calorias/dia', Math.round(r.avgKcal) + ' kcal') +
+      rsItem('Proteínas/dia', r.avgProt.toFixed(1) + ' g') +
+      rsItem('Carboidratos/dia', r.avgCarbs.toFixed(1) + ' g') +
+      rsItem('Refeições', r.meals.length) +
       '</div></div>';
 
     html += '<div class="report-section"><h3>Tabela de registros de glicose</h3>';
@@ -1448,7 +1687,7 @@
       y -= 18;
     }
 
-    addText('2. Medicação e Carboidratos', 40, 12, true, '0.06 0.46 0.43');
+    addText('2. Medicação e Alimentação', 40, 12, true, '0.06 0.46 0.43');
     y -= 16;
     addText('Doses previstas: ' + r.planned + '  |  Tomadas: ' + r.taken + '  |  Ignoradas: ' + r.skipped +
       '  |  Aderência: ' + (r.planned ? r.adherencePct + '%' : '-'), 40, 10, false);
@@ -1462,8 +1701,8 @@
         y -= 14;
       });
     }
-    addText('Carboidratos - Média diária: ' + r.avgCarbs.toFixed(1) + ' g  |  Refeições: ' + r.meals.length +
-      '  |  Total: ' + r.totalCarbs.toFixed(1) + ' g', 40, 10, false);
+    addText('Alimentação (média/dia): ' + Math.round(r.avgKcal) + ' kcal  |  Proteína: ' + r.avgProt.toFixed(1) + ' g  |  Carboidratos: ' +
+      r.avgCarbs.toFixed(1) + ' g', 40, 10, false);
     y -= 18;
 
     addText('3. Tabela de Registros de Glicose (' + r.glucoses.length + ')', 40, 12, true, '0.06 0.46 0.43');
@@ -1567,6 +1806,9 @@
       lines.push('• Hipoglicemias: ' + st.hypo + ' | Hiperglicemias: ' + st.hyper);
       lines.push('');
     }
+    lines.push('*Alimentação (Média/dia):*');
+    lines.push('• ' + Math.round(r.avgKcal) + ' kcal | ' + r.avgProt.toFixed(1) + 'g proteína | ' + r.avgCarbs.toFixed(1) + 'g carboidrato');
+    lines.push('');
     lines.push('*Medicação:*');
     lines.push('• Aderência: ' + (r.planned ? r.adherencePct + '%' : '—') + ' (' + r.taken + ' tomadas de ' + r.planned + ' previstas)');
     if (r.activeMeds.length) {
@@ -1626,7 +1868,6 @@
         return;
       }
     } catch (e) {}
-    // Fallback: abre o PDF no visualizador para compartilhar pelo sistema
     var dataUrl = buildReportPdfDataUrl();
     window.open(dataUrl, '_blank');
   });
@@ -2114,7 +2355,7 @@
   });
 
   // ============================================================
-  //  CARDÁPIO SEMANAL
+  //  CARDÁPIO SEMANAL COM SOMA AUTOMÁTICA DE KCAL, PROT E CARB
   // ============================================================
   var MENU_KEY = LS_PREFIX + 'cardapioSemanal';
   var MENU_DAYS = [
@@ -2150,6 +2391,13 @@
     hits.sort(function (a, b) { return a.index - b.index; });
     var result = {};
     MENU_DAYS.forEach(function (d) { result[d.key] = ''; });
+
+    // Caso o usuário cole apenas 1 dia sem cabeçalho de dia da semana, joga na Segunda-feira
+    if (!hits.length && raw.trim()) {
+      result.segunda = raw.trim();
+      return result;
+    }
+
     for (var i = 0; i < hits.length; i++) {
       var start = hits[i].index;
       var end = (i + 1 < hits.length) ? hits[i + 1].index : raw.length;
@@ -2162,6 +2410,57 @@
 
   function loadMenu() { state.menuWeek = load(MENU_KEY, null); }
   function saveMenu() { save(MENU_KEY, state.menuWeek); }
+
+  function registerMenuDayToday(dayKey, dayLabel) {
+    var text = (state.menuWeek && state.menuWeek[dayKey]) || '';
+    if (!text) return;
+    var lines = text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    var added = 0;
+    var now = new Date();
+
+    lines.forEach(function (ln, idx) {
+      var calc = calculateNutritionFromText(ln);
+      if (calc.matchedItems === 0 && lines.length > 1) return;
+      var norm = normFoodStr(ln);
+      var mealType = 'almoco';
+      if (norm.indexOf('cafe') !== -1) mealType = 'cafe';
+      else if (norm.indexOf('lanche da manha') !== -1) mealType = 'lanche_manha';
+      else if (norm.indexOf('lanche') !== -1) mealType = 'lanche_tarde';
+      else if (norm.indexOf('jantar') !== -1 || norm.indexOf('janta') !== -1) mealType = 'jantar';
+      else if (norm.indexOf('ceia') !== -1) mealType = 'ceia';
+
+      var cleanDesc = ln.replace(/^[^:]{3,25}:\s*/, '').trim();
+      var ts = new Date(now.getTime() + idx * 60000).toISOString();
+      state.meals.push({
+        id: uid(),
+        ts: ts,
+        type: mealType,
+        kcal: calc.kcal,
+        protein: calc.prot,
+        carbs: calc.carb,
+        desc: cleanDesc
+      });
+      added++;
+    });
+
+    if (added === 0) {
+      var fullCalc = calculateNutritionFromText(text);
+      state.meals.push({
+        id: uid(),
+        ts: now.toISOString(),
+        type: 'almoco',
+        kcal: fullCalc.kcal,
+        protein: fullCalc.prot,
+        carbs: fullCalc.carb,
+        desc: text.slice(0, 180)
+      });
+      added = 1;
+    }
+
+    save(KEYS.meals, state.meals);
+    toast(dayLabel + ' lançado hoje (' + added + ' refeição(ões))!');
+    renderAll();
+  }
 
   function renderMenu() {
     var box = $('#menu-week-list');
@@ -2176,27 +2475,52 @@
     empty.classList.add('hidden');
     btnClear.classList.remove('hidden');
     box.innerHTML = '';
+
     MENU_DAYS.forEach(function (d) {
       var text = (state.menuWeek && state.menuWeek[d.key]) || '';
+      var calc = calculateNutritionFromText(text);
       var card = document.createElement('div');
       card.className = 'menu-day-card';
-      var badge = text ? (text.length + ' caracteres') : 'sem cardápio';
+
+      var badge = text
+        ? (calc.kcal + ' kcal · ' + fmtNum(calc.prot) + 'g prot · ' + fmtNum(calc.carb) + 'g carb')
+        : 'sem cardápio';
+
+      var totalsBar = text
+        ? '<div class="menu-day-totals">' +
+            '<span class="macro-pill kcal">Total: ' + calc.kcal + ' kcal</span>' +
+            '<span class="macro-pill prot">Proteína: ' + fmtNum(calc.prot) + 'g</span>' +
+            '<span class="macro-pill carb">Carboidrato: ' + fmtNum(calc.carb) + 'g</span>' +
+          '</div>' +
+          '<div class="menu-day-lines">' + escapeHtml(text) + '</div>' +
+          '<div style="margin-top:10px">' +
+            '<button type="button" class="btn btn-primary btn-small" data-apply-menu-day="' + d.key + '" data-apply-menu-label="' + d.label + '">Lançar refeições deste dia hoje</button>' +
+          '</div>'
+        : 'Sem cardápio para este dia.';
+
       card.innerHTML =
         '<button type="button" class="menu-day-header" data-menu-day="' + d.key + '" aria-expanded="false">' +
           '<span>' + d.label + '</span>' +
-          '<span class="menu-day-badge">' + badge + ' · toque para abrir</span>' +
+          '<span class="menu-day-badge">' + badge + '</span>' +
         '</button>' +
         '<div class="menu-day-body ' + (text ? '' : 'empty') + '" style="display:none">' +
-          (text ? escapeHtml(text) : 'Sem cardápio para este dia.') +
+          totalsBar +
         '</div>';
       box.appendChild(card);
     });
+
     var firstWithContent = MENU_DAYS.find(function (d) { return state.menuWeek[d.key]; });
     if (firstWithContent) toggleMenuDay(firstWithContent.key, true);
     $all('.menu-day-header', box).forEach(function (btn) {
       btn.addEventListener('click', function () { toggleMenuDay(btn.dataset.menuDay); });
     });
+    $all('[data-apply-menu-day]', box).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        registerMenuDayToday(btn.dataset.applyMenuDay, btn.dataset.applyMenuLabel);
+      });
+    });
   }
+
   function toggleMenuDay(key, forceOpen) {
     var header = document.querySelector('.menu-day-header[data-menu-day="' + key + '"]');
     var body = header ? header.nextElementSibling : null;
@@ -2222,7 +2546,7 @@
     saveMenu();
     $('#menu-modal').classList.add('hidden');
     renderMenu();
-    toast('Cardápio semanal importado.');
+    toast('Cardápio semanal importado e calculado!');
   });
   $('#btn-menu-clear').addEventListener('click', function () {
     askConfirm('Apagar o cardápio semanal?', function () {
