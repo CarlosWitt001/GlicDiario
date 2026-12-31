@@ -9,6 +9,9 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <style>
     /* Correção de simetria dos cards de próximas doses */
@@ -185,7 +188,45 @@
   <main id="app-main">
     <!-- TAB: INÍCIO -->
     <section id="tab-inicio" class="tab-panel active" data-tab="inicio">
-      <h2 class="screen-title">Resumo</h2>
+      <p id="home-date" class="home-eyebrow"></p>
+      <h2 class="screen-title">Como está seu dia?</h2>
+      <p class="screen-subtitle">Seu controle, sem complicação.</p>
+      <div class="glucose-hero">
+        <div class="glucose-hero-label">Última glicose</div>
+        <div class="glucose-hero-value"><span id="hero-glucose-value">--</span> <span class="glucose-hero-unit">mg/dL</span></div>
+        <p id="hero-glucose-meta" class="glucose-hero-meta">Registre uma leitura para acompanhar sua meta.</p>
+        <div class="glucose-hero-actions">
+          <button type="button" class="btn hero-btn-white" data-goto="controle-glicose">+ Registrar</button>
+          <button type="button" class="btn hero-btn-ghost" data-goto="controle-medicacao">Medicação</button>
+        </div>
+      </div>
+      <div class="card movimento-home-card">
+        <span class="movimento-home-pill">Novo · Movimento</span>
+        <h3>Como você está hoje?</h3>
+        <p class="movimento-home-text">Próxima etapa: começar pequeno, adaptar o dia e retomar sem culpa. Ainda não há registro de Movimento.</p>
+        <div class="movimento-week" aria-label="Semana do Movimento, próxima etapa">
+          <span class="movimento-day" data-weekday="1">S</span>
+          <span class="movimento-day" data-weekday="2">T</span>
+          <span class="movimento-day" data-weekday="3">Q</span>
+          <span class="movimento-day" data-weekday="4">Q</span>
+          <span class="movimento-day" data-weekday="5">S</span>
+          <span class="movimento-day" data-weekday="6">S</span>
+          <span class="movimento-day" data-weekday="0">D</span>
+        </div>
+        <button type="button" class="btn btn-primary movimento-home-btn" data-goto="movimento">Ver prévia do Movimento</button>
+      </div>
+      <div class="shortcut-grid">
+        <button type="button" class="shortcut-card" data-goto="controle-medicacao">
+          <span class="shortcut-icon shortcut-icon-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span>
+          <span class="shortcut-title">Medicação</span>
+          <span class="shortcut-sub">Doses e horários</span>
+        </button>
+        <button type="button" class="shortcut-card" data-goto="alimentacao">
+          <span class="shortcut-icon shortcut-icon-rose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v8a3 3 0 0 0 6 0V3M6 3v18M18 3v18M15 3c0 4 3 6 3 6"/></svg></span>
+          <span class="shortcut-title">Alimentação</span>
+          <span class="shortcut-sub">Refeições de hoje</span>
+        </button>
+      </div>
 
       <div class="stat-grid" id="dash-stats"></div>
 
@@ -268,7 +309,7 @@
     <!-- CONTROLE: seletor Glicose / Medicação -->
     <div id="controle-segment" class="controle-segment hidden" role="tablist" aria-label="Controle">
       <button type="button" class="controle-segment-btn active" data-controle-segment="glicose" role="tab" aria-selected="true">Glicose</button>
-      <button type="button" class="controle-segment-btn" data-controle-segment="meds" role="tab" aria-selected="false">Medicação</button>
+      <button type="button" class="controle-segment-btn" data-controle-segment="meds" role="tab" aria-selected="false">Medicação <span id="controle-meds-badge" class="controle-badge hidden" aria-label="doses pendentes"></span></button>
     </div>
 
     <!-- TAB: GLICOSE -->
