@@ -308,7 +308,7 @@
     if (moon) moon.classList.toggle('hidden', isDark);
     if (sun) sun.classList.toggle('hidden', !isDark);
     var metaTheme = $('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0f766e' : '#0d9488');
+    if (metaTheme) metaTheme.setAttribute('content', isDark ? '#101d19' : '#f6faf8');
   }
   function initTheme() {
     var saved = 'light';
@@ -1392,7 +1392,40 @@ $all('[data-controle-segment]').forEach(function (b) {
   // ============================================================
   //  DASHBOARD (Início)
   // ============================================================
-  function renderDashboard() {
+  function renderPrototypeHome() {
+  var now = new Date();
+  var dateEl = $('#home-date');
+  if (dateEl) {
+    var weekdays = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+    var months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    var greeting = now.getHours() < 12 ? 'Bom dia' : (now.getHours() < 18 ? 'Boa tarde' : 'Boa noite');
+    dateEl.textContent = greeting + ' · ' + weekdays[now.getDay()] + ', ' + now.getDate() + ' de ' + months[now.getMonth()];
+  }
+  var sorted = state.glucose.slice().sort(function (a, b) { return new Date(b.ts) - new Date(a.ts); });
+  var last = sorted[0];
+  var heroValue = $('#hero-glucose-value');
+  var heroMeta = $('#hero-glucose-meta');
+  if (heroValue) heroValue.textContent = last ? String(last.value) : '--';
+  if (heroMeta) {
+    heroMeta.textContent = last
+      ? 'Meta ' + state.settings.targetLow + '–' + state.settings.targetHigh + ' mg/dL · ' + fmtDateTime(last.ts)
+      : 'Registre uma leitura para acompanhar sua meta.';
+  }
+  $all('.movimento-day').forEach(function (day) {
+    day.classList.toggle('is-today', parseInt(day.dataset.weekday, 10) === now.getDay());
+  });
+  var badge = $('#controle-meds-badge');
+  if (badge) {
+    var pending = upcomingDoses().filter(function (item) {
+      return item.dayOffset === 0 && !item.alreadyRegistered && item.scheduled.getTime() <= Date.now();
+    }).length;
+    badge.textContent = pending ? String(pending) : '';
+    badge.classList.toggle('hidden', !pending);
+  }
+}
+
+function renderDashboard() {
+  renderPrototypeHome();
     var from = daysAgo(7).getTime();
     var recs = state.glucose.filter(function (g) { return new Date(g.ts).getTime() >= from; });
     var st = glucoseStats(recs);
