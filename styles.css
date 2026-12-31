@@ -1107,3 +1107,22 @@ body.dark-mode .tab-bar { background: var(--card); }
   .btn, .shortcut-card, .tab-btn, .controle-segment-btn { transition: none; }
   .btn:active, .shortcut-card:active, .tab-btn:active, .controle-segment-btn:active { transform: none; }
 }
+
+/* Tema escuro e superfícies legadas nos tokens exatos do protótipo */
+.stat-box-3d, .stat-box { background: var(--card); border: 1px solid var(--border); box-shadow: none; transform: none; }
+.carbs-summary, .chart-wrap, .menu-dropdown, .import-result, .meal-template-item { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 20px; box-shadow: none; }
+.menu-item { color: var(--text); font-weight: 800; }
+body.dark-mode .app-header { background: var(--app); color: var(--text); box-shadow: none; }
+body.dark-mode .card, body.dark-mode .stat-box, body.dark-mode .modal, body.dark-mode .modal-card, body.dark-mode .menu-dropdown { background: var(--card); color: var(--text); border-color: var(--border); box-shadow: none; }
+body.dark-mode .screen-title, body.dark-mode .card h3, body.dark-mode .brand h1 { color: var(--text); }
+body.dark-mode .settings-note, body.dark-mode .empty-state, body.dark-mode .rec-sub, body.dark-mode .upcoming-sub { color: var(--muted); }
+body.dark-mode .form-row input, body.dark-mode .form-row select, body.dark-mode .select-small, body.dark-mode textarea { background: var(--app); color: var(--text); border-color: var(--border); }
+body.dark-mode .record-item, body.dark-mode .upcoming-item, body.dark-mode .meal-mini-item { background: transparent; border-bottom-color: var(--border); }
+body.dark-mode .btn-secondary, body.dark-mode .btn-soft { background: var(--teal-soft); color: var(--teal-dark); }
+body.dark-mode .btn-ghost { color: var(--teal-dark); border-color: var(--border); }
+body.dark-mode .tab-btn { color: var(--muted); }
+body.dark-mode .tab-btn.active { background: transparent; color: var(--teal); box-shadow: none; }
+body.dark-mode .toast { background: var(--teal-soft); color: var(--text); }
+body.dark-mode .reminder-banner { background: var(--amber-soft); color: var(--text); }
+body.dark-mode .movimento-preview { background: var(--card); }
+body.dark-mode .movimento-preview-list { color: var(--text); }
