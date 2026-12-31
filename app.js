@@ -343,24 +343,54 @@
   });
 
   // ---------- Navegação por abas ----------
-  function switchTab(name) {
-    $all('.tab-panel').forEach(function (p) { p.classList.toggle('active', p.dataset.tab === name); });
-    $all('.tab-btn').forEach(function (b) {
-      var on = b.dataset.tab === name;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
-    window.scrollTo(0, 0);
-    renderAll();
-  }
-  $all('.tab-btn').forEach(function (b) {
-    b.addEventListener('click', function () { switchTab(b.dataset.tab); });
-  });
-  $all('[data-goto]').forEach(function (b) {
-    b.addEventListener('click', function () { switchTab(b.dataset.goto); });
-  });
+var controleSegment = 'glicose';
 
-  // ---------- Validação ----------
+function setControleSegment(segment) {
+  controleSegment = (segment === 'meds') ? 'meds' : 'glicose';
+  $all('[data-controle-segment]').forEach(function (b) {
+    var on = b.dataset.controleSegment === controleSegment;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+}
+
+function switchTab(name) {
+  if (name === 'glicose' || name === 'controle-glicose') {
+    setControleSegment('glicose');
+    name = 'controle';
+  } else if (name === 'meds' || name === 'controle-medicacao') {
+    setControleSegment('meds');
+    name = 'controle';
+  }
+
+  var panelName = (name === 'controle') ? controleSegment : name;
+  var segmentBar = $('#controle-segment');
+  if (segmentBar) segmentBar.classList.toggle('hidden', name !== 'controle');
+
+  $all('.tab-panel').forEach(function (p) { p.classList.toggle('active', p.dataset.tab === panelName); });
+  $all('.tab-btn').forEach(function (b) {
+    var on = b.dataset.tab === name;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  window.scrollTo(0, 0);
+  renderAll();
+}
+
+$all('.tab-btn').forEach(function (b) {
+  b.addEventListener('click', function () { switchTab(b.dataset.tab); });
+});
+$all('[data-goto]').forEach(function (b) {
+  b.addEventListener('click', function () { switchTab(b.dataset.goto); });
+});
+$all('[data-controle-segment]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    setControleSegment(b.dataset.controleSegment);
+    switchTab('controle');
+  });
+});
+
+// ---------- Validação ----------
   function setError(inputId, msg) {
     var el = $('[data-error-for="' + inputId + '"]');
     if (el) el.textContent = msg || '';
