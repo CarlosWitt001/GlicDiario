@@ -308,7 +308,7 @@
     if (moon) moon.classList.toggle('hidden', isDark);
     if (sun) sun.classList.toggle('hidden', !isDark);
     var metaTheme = $('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0f766e' : '#0d9488');
+    if (metaTheme) metaTheme.setAttribute('content', isDark ? '#101d19' : '#f6faf8');
   }
   function initTheme() {
     var saved = 'light';
@@ -343,24 +343,54 @@
   });
 
   // ---------- Navegação por abas ----------
-  function switchTab(name) {
-    $all('.tab-panel').forEach(function (p) { p.classList.toggle('active', p.dataset.tab === name); });
-    $all('.tab-btn').forEach(function (b) {
-      var on = b.dataset.tab === name;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
-    window.scrollTo(0, 0);
-    renderAll();
-  }
-  $all('.tab-btn').forEach(function (b) {
-    b.addEventListener('click', function () { switchTab(b.dataset.tab); });
-  });
-  $all('[data-goto]').forEach(function (b) {
-    b.addEventListener('click', function () { switchTab(b.dataset.goto); });
-  });
+var controleSegment = 'glicose';
 
-  // ---------- Validação ----------
+function setControleSegment(segment) {
+  controleSegment = (segment === 'meds') ? 'meds' : 'glicose';
+  $all('[data-controle-segment]').forEach(function (b) {
+    var on = b.dataset.controleSegment === controleSegment;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+}
+
+function switchTab(name) {
+  if (name === 'glicose' || name === 'controle-glicose') {
+    setControleSegment('glicose');
+    name = 'controle';
+  } else if (name === 'meds' || name === 'controle-medicacao') {
+    setControleSegment('meds');
+    name = 'controle';
+  }
+
+  var panelName = (name === 'controle') ? controleSegment : name;
+  var segmentBar = $('#controle-segment');
+  if (segmentBar) segmentBar.classList.toggle('hidden', name !== 'controle');
+
+  $all('.tab-panel').forEach(function (p) { p.classList.toggle('active', p.dataset.tab === panelName); });
+  $all('.tab-btn').forEach(function (b) {
+    var on = b.dataset.tab === name;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  window.scrollTo(0, 0);
+  renderAll();
+}
+
+$all('.tab-btn').forEach(function (b) {
+  b.addEventListener('click', function () { switchTab(b.dataset.tab); });
+});
+$all('[data-goto]').forEach(function (b) {
+  b.addEventListener('click', function () { switchTab(b.dataset.goto); });
+});
+$all('[data-controle-segment]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    setControleSegment(b.dataset.controleSegment);
+    switchTab('controle');
+  });
+});
+
+// ---------- Validação ----------
   function setError(inputId, msg) {
     var el = $('[data-error-for="' + inputId + '"]');
     if (el) el.textContent = msg || '';
@@ -1362,7 +1392,40 @@
   // ============================================================
   //  DASHBOARD (Início)
   // ============================================================
-  function renderDashboard() {
+  function renderPrototypeHome() {
+  var now = new Date();
+  var dateEl = $('#home-date');
+  if (dateEl) {
+    var weekdays = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+    var months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    var greeting = now.getHours() < 12 ? 'Bom dia' : (now.getHours() < 18 ? 'Boa tarde' : 'Boa noite');
+    dateEl.textContent = greeting + ' · ' + weekdays[now.getDay()] + ', ' + now.getDate() + ' de ' + months[now.getMonth()];
+  }
+  var sorted = state.glucose.slice().sort(function (a, b) { return new Date(b.ts) - new Date(a.ts); });
+  var last = sorted[0];
+  var heroValue = $('#hero-glucose-value');
+  var heroMeta = $('#hero-glucose-meta');
+  if (heroValue) heroValue.textContent = last ? String(last.value) : '--';
+  if (heroMeta) {
+    heroMeta.textContent = last
+      ? 'Meta ' + state.settings.targetLow + '–' + state.settings.targetHigh + ' mg/dL · ' + fmtDateTime(last.ts)
+      : 'Registre uma leitura para acompanhar sua meta.';
+  }
+  $all('.movimento-day').forEach(function (day) {
+    day.classList.toggle('is-today', parseInt(day.dataset.weekday, 10) === now.getDay());
+  });
+  var badge = $('#controle-meds-badge');
+  if (badge) {
+    var pending = upcomingDoses().filter(function (item) {
+      return item.dayOffset === 0 && !item.alreadyRegistered && item.scheduled.getTime() <= Date.now();
+    }).length;
+    badge.textContent = pending ? String(pending) : '';
+    badge.classList.toggle('hidden', !pending);
+  }
+}
+
+function renderDashboard() {
+  renderPrototypeHome();
     var from = daysAgo(7).getTime();
     var recs = state.glucose.filter(function (g) { return new Date(g.ts).getTime() >= from; });
     var st = glucoseStats(recs);
