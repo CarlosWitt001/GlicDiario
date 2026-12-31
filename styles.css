@@ -1126,3 +1126,24 @@ body.dark-mode .toast { background: var(--teal-soft); color: var(--text); }
 body.dark-mode .reminder-banner { background: var(--amber-soft); color: var(--text); }
 body.dark-mode .movimento-preview { background: var(--card); }
 body.dark-mode .movimento-preview-list { color: var(--text); }
+
+
+/* Correções: estatísticas equilibradas e ícones das listas geradas */
+.stat-grid:has(> .stat-box:nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
+.stat-grid:has(> .stat-box:nth-child(4):last-child) .stat-box { border-radius: 16px; }
+.stat-grid:has(> .stat-box:nth-child(4):last-child) .stat-value { font-size: 21px; font-weight: 900; }
+.stat-grid:has(> .stat-box:nth-child(4):last-child) .stat-label { font-size: 11px; font-weight: 900; text-transform: uppercase; }
+:root {
+  --list-icon-capsule: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8930c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z'/%3E%3Cpath d='m8.5 8.5 7 7'/%3E%3C/svg%3E");
+  --list-icon-meal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d9534f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 3v7a2 2 0 0 0 4 0V3M6 3v18M18 3v18M15 3c0 4 3 5.5 3 9h-3'/%3E%3C/svg%3E");
+  --list-icon-drop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230e7c6b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.5C12 2.5 5 10.1 5 15a7 7 0 0 0 14 0c0-4.9-7-12.5-7-12.5z'/%3E%3Cpath d='M12 10v6M9 13h6'/%3E%3C/svg%3E");
+}
+body.dark-mode {
+  --list-icon-capsule: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f2a93b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z'/%3E%3Cpath d='m8.5 8.5 7 7'/%3E%3C/svg%3E");
+  --list-icon-meal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ef7d79' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 3v7a2 2 0 0 0 4 0V3M6 3v18M18 3v18M15 3c0 4 3 5.5 3 9h-3'/%3E%3C/svg%3E");
+  --list-icon-drop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232bb39a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.5C12 2.5 5 10.1 5 15a7 7 0 0 0 14 0c0-4.9-7-12.5-7-12.5z'/%3E%3Cpath d='M12 10v6M9 13h6'/%3E%3C/svg%3E");
+}
+.record-item::before, .upcoming-item::before, .meal-mini-item::before { background-repeat: no-repeat; background-position: center; background-size: 20px 20px; }
+.record-item::before { background-color: var(--teal-soft); background-image: var(--list-icon-drop); }
+.upcoming-item::before, #tab-meds .record-item::before { background-color: var(--amber-soft); background-image: var(--list-icon-capsule); }
+.meal-mini-item::before, #tab-alimentacao .record-item::before { background-color: var(--rose-soft); background-image: var(--list-icon-meal); }
