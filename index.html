@@ -192,7 +192,7 @@
       <div class="card">
         <div class="card-header">
           <h3>Glicose (últimos 7 dias)</h3>
-          <button class="btn btn-primary btn-small" data-goto="glicose">+ Registrar</button>
+          <button class="btn btn-primary btn-small" data-goto="controle-glicose">+ Registrar</button>
         </div>
         <canvas id="dash-chart" class="chart-canvas" height="220"></canvas>
       </div>
@@ -200,7 +200,7 @@
       <div class="card">
         <div class="card-header">
           <h3>Próximas medicações</h3>
-          <button class="btn btn-secondary btn-small" data-goto="meds">Gerenciar</button>
+          <button class="btn btn-secondary btn-small" data-goto="controle-medicacao">Gerenciar</button>
         </div>
         <div id="dash-upcoming" class="upcoming-list"></div>
       </div>
@@ -264,6 +264,12 @@
         </div>
       </div>
     </section>
+
+    <!-- CONTROLE: seletor Glicose / Medicação -->
+    <div id="controle-segment" class="controle-segment hidden" role="tablist" aria-label="Controle">
+      <button type="button" class="controle-segment-btn active" data-controle-segment="glicose" role="tab" aria-selected="true">Glicose</button>
+      <button type="button" class="controle-segment-btn" data-controle-segment="meds" role="tab" aria-selected="false">Medicação</button>
+    </div>
 
     <!-- TAB: GLICOSE -->
     <section id="tab-glicose" class="tab-panel" data-tab="glicose">
@@ -447,6 +453,22 @@
       </div>
     </section>
 
+    <!-- TAB: MOVIMENTO (prévia da próxima etapa) -->
+    <section id="tab-movimento" class="tab-panel" data-tab="movimento">
+      <h2 class="screen-title">Movimento</h2>
+      <div class="card movimento-preview">
+        <span class="movimento-badge">Próxima etapa</span>
+        <h3>Treinar pela saúde, dentro da sua rotina</h3>
+        <p>Em breve, esta área vai ajudar você a começar pequeno, adaptar o dia e retomar sem culpa: caminhada, movimento em casa, academia ou descanso.</p>
+        <ul class="movimento-preview-list">
+          <li>Como você está hoje: sono, dor, disposição e turno</li>
+          <li>Caminhada, pós-refeição, casa, academia ou descanso</li>
+          <li>Semana possível, sem sequência quebrada</li>
+        </ul>
+        <p class="settings-note">Nesta etapa, o Movimento ainda não registra nada. Suas glicoses, medicações, refeições e relatórios continuam como estão.</p>
+      </div>
+    </section>
+
     <!-- TAB: ALIMENTAÇÃO -->
     <section id="tab-alimentacao" class="tab-panel" data-tab="alimentacao">
       <h2 class="screen-title">Alimentação</h2>
@@ -578,17 +600,18 @@
       </svg>
       <span>Início</span>
     </button>
-    <button class="tab-btn" data-tab="glicose" role="tab" aria-selected="false">
+    <button class="tab-btn" data-tab="controle" role="tab" aria-selected="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <path d="M12 2.5C12 2.5 5 10.1 5 15a7 7 0 0 0 14 0c0-4.9-7-12.5-7-12.5z"/>
+        <path d="M12 10v6M9 13h6" stroke-linecap="round"/>
       </svg>
-      <span>Glicose</span>
+      <span>Controle</span>
     </button>
-    <button class="tab-btn" data-tab="meds" role="tab" aria-selected="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>
+    <button class="tab-btn" data-tab="movimento" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
       </svg>
-      <span>Medicação</span>
+      <span>Movimento</span>
     </button>
     <button class="tab-btn" data-tab="alimentacao" role="tab" aria-selected="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
