@@ -216,14 +216,14 @@
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { toast('Erro ao salvar no armazenamento local.'); }
   }
 
-  function loadAll() {
+  function cleanTs(v){var n=Number(v);return isFinite(n)&&n>0&&n<4102444800000?n:Date.now()} function sanitizeRecord(r){if(!r||typeof r!=='object')return{id:cleanId(''),ts:Date.now(),value:'',tag:'',note:''};if('value' in r||'tag' in r)return{id:cleanId(r.id),ts:cleanTs(r.ts),value:cleanNum(r.value),tag:TAG_LABELS[r.tag]?r.tag:'',note:cleanText(r.note,500)};return{id:cleanId(r.id),ts:cleanTs(r.ts),type:MEAL_LABELS[r.type]?r.type:'almoco',desc:cleanText(r.desc,500),items:Array.isArray(r.items)?r.items.slice(0,100).filter(function(it){return it&&typeof it==='object'}).map(function(it){return{id:cleanId(it.id),name:cleanText(it.name,200),grams:cleanNum(it.grams),kcal:cleanNum(it.kcal),prot:cleanNum(it.prot),carb:cleanNum(it.carb)}}):[],kcal:cleanNum(r.kcal),prot:cleanNum(r.prot),carb:cleanNum(r.carb)}} function sanitizeMed(m){if(!m||typeof m!=='object')return{id:cleanId(''),name:'',type:'oral',dose:'',unit:'',times:[],startDate:'',active:true};return{id:cleanId(m.id),name:cleanText(m.name,200),type:MED_TYPE_LABELS[m.type]?m.type:'oral',dose:cleanDose(m.dose),unit:cleanUnit(m.unit),times:Array.isArray(m.times)?m.times.map(validTime).filter(Boolean):[],startDate:cleanDate(m.startDate),active:m.active!==false}} function sanitizeDose(d){if(!d||typeof d!=='object')return{id:cleanId(''),medId:'',date:'',scheduledTime:'',status:'pending',takenAt:null};return{id:cleanId(d.id),medId:cleanId(d.medId),date:cleanDate(d.date),scheduledTime:validTime(d.scheduledTime),status:DOSE_STATUS_LABELS[d.status]?d.status:'pending',takenAt:isFinite(Number(d.takenAt))&&Number(d.takenAt)>0?Number(d.takenAt):null}} function sanitizeSettings(s){function range(v,def,min,max){var n=cleanNum(v);return n===''||n<min||n>max?def:n}var x=s&&typeof s==='object'?s:{};return{targetLow:range(x.targetLow,70,20,400),targetHigh:range(x.targetHigh,140,20,600),hypo:range(x.hypo,70,20,400),hyper:range(x.hyper,180,20,600),notificationsEnabled:!!x.notificationsEnabled}} function loadAll() {
     state.glucose = (Array.isArray(load(KEYS.glucose, [])) ? load(KEYS.glucose, []) : []).map(sanitizeRecord);
     state.meds = (Array.isArray(load(KEYS.meds, [])) ? load(KEYS.meds, []) : []).map(sanitizeMed);
     state.doses = (Array.isArray(load(KEYS.doses, [])) ? load(KEYS.doses, []) : []).map(sanitizeDose);
     state.meals = (Array.isArray(load(KEYS.meals, [])) ? load(KEYS.meals, []) : []).map(sanitizeRecord);
     state.settings = sanitizeSettings(load(KEYS.settings, {}));
   }
-  function saveAll() {
+  function saveAll() { state.glucose=(state.glucose||[]).map(sanitizeRecord);state.meds=(state.meds||[]).map(sanitizeMed);state.doses=(state.doses||[]).map(sanitizeDose);state.meals=(state.meals||[]).map(sanitizeRecord);state.settings=sanitizeSettings(state.settings);
     save(KEYS.glucose, state.glucose);
     save(KEYS.meds, state.meds);
     save(KEYS.doses, state.doses);
@@ -1789,7 +1789,7 @@ function renderDashboard() {
         var noteShort = (g.note || '-').slice(0, 26);
 
         addText(fmtDateTime(g.ts), 40, 9, false);
-        addText(g.value + ' mg/dL', 155, 9, true, valColor);
+        addText(escHtml(cleanNum(g.value)) + ' mg/dL', 155, 9, true, valColor);
         addText(TAG_LABELS[g.tag] || '-', 235, 9, false);
         addText(cls, 340, 9, true, valColor);
         addText(noteShort, 420, 9, false);
@@ -1885,7 +1885,7 @@ function renderDashboard() {
       lines.push('*Últimas leituras de glicose:*');
       r.glucoses.slice(-15).forEach(function (g) {
         var tagTxt = g.tag ? ' (' + TAG_LABELS[g.tag] + ')' : '';
-        lines.push('• ' + fmtDateTime(g.ts) + ' — *' + g.value + ' mg/dL*' + tagTxt);
+        lines.push('• ' + fmtDateTime(g.ts) + ' — *' + escHtml(cleanNum(g.value)) + ' mg/dL*' + tagTxt);
       });
     }
     return lines.join('\n');
