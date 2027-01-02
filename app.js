@@ -28,7 +28,7 @@
     lanche_tarde: 'Lanche da tarde', jantar: 'Jantar', ceia: 'Ceia'
   };
   var MED_TYPE_LABELS = { oral: 'Oral', insulina: 'Insulina' };
-  var DOSE_STATUS_LABELS = { taken: 'Tomada', skipped: 'Ignorada', pending: 'Pendente' }; function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})} function validTime(v){return typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?v:''} function cleanDose(v){var n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)?n:''} function cleanUnit(v){return ['mg','g','ml','UI','un','cp','comp','gotas','mcg','%'].indexOf(v)>=0?v:''} function sanitizeMed(m){if(!m||typeof m!=='object')return m;var y=Object.assign({},m);y.dose=cleanDose(y.dose);y.unit=cleanUnit(y.unit);if(Array.isArray(y.times))y.times=y.times.map(validTime).filter(Boolean);else if(y.times!=null)y.times=[];if('scheduledTime' in y)y.scheduledTime=validTime(y.scheduledTime);return y} function sanitizeDose(d){if(!d||typeof d!=='object')return d;var y=Object.assign({},d);if('dose' in y)y.dose=cleanDose(y.dose);if('unit' in y)y.unit=cleanUnit(y.unit);if('scheduledTime' in y)y.scheduledTime=validTime(y.scheduledTime);if(Array.isArray(y.times))y.times=y.times.map(validTime).filter(Boolean);return y}
+  var DOSE_STATUS_LABELS = { taken: 'Tomada', skipped: 'Ignorada', pending: 'Pendente' }; function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})} function cleanId(v){var s=String(v==null?'':v);if(/^[A-Za-z0-9_-]{1,80}$/.test(s))return s;var h=0;for(var i=0;i<s.length;i++)h=((h<<5)-h+s.charCodeAt(i))|0;return 'id'+Math.abs(h).toString(36)+s.length} function sanitizeRecord(r){if(!r||typeof r!=='object')return r;var y=Object.assign({},r);y.id=cleanId(y.id);return y} function validTime(v){return typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?v:''} function cleanDose(v){var n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)?n:''} function cleanUnit(v){return ['mg','g','ml','UI','un','cp','comp','gotas','mcg','%'].indexOf(v)>=0?v:''} function sanitizeMed(m){if(!m||typeof m!=='object')return m;var y=Object.assign({},m);y.id=cleanId(y.id);y.dose=cleanDose(y.dose);y.unit=cleanUnit(y.unit);if(Array.isArray(y.times))y.times=y.times.map(validTime).filter(Boolean);else if(y.times!=null)y.times=[];if('scheduledTime' in y)y.scheduledTime=validTime(y.scheduledTime);return y} function sanitizeDose(d){if(!d||typeof d!=='object')return d;var y=Object.assign({},d);y.id=cleanId(y.id);if('medId' in y)y.medId=cleanId(y.medId);if('dose' in y)y.dose=cleanDose(y.dose);if('unit' in y)y.unit=cleanUnit(y.unit);if('scheduledTime' in y)y.scheduledTime=validTime(y.scheduledTime);if(Array.isArray(y.times))y.times=y.times.map(validTime).filter(Boolean);return y}
 
   // ============================================================
   //  TABELA NUTRICIONAL EMBUTIDA (por 100g ou 100ml + peso unitário)
@@ -217,10 +217,10 @@
   }
 
   function loadAll() {
-    state.glucose = load(KEYS.glucose, []);
+    state.glucose = (Array.isArray(load(KEYS.glucose, [])) ? load(KEYS.glucose, []) : []).map(sanitizeRecord);
     state.meds = (Array.isArray(load(KEYS.meds, [])) ? load(KEYS.meds, []) : []).map(sanitizeMed);
     state.doses = (Array.isArray(load(KEYS.doses, [])) ? load(KEYS.doses, []) : []).map(sanitizeDose);
-    state.meals = load(KEYS.meals, []);
+    state.meals = (Array.isArray(load(KEYS.meals, [])) ? load(KEYS.meals, []) : []).map(sanitizeRecord);
     state.settings = Object.assign({}, DEFAULT_SETTINGS, load(KEYS.settings, {}));
   }
   function saveAll() {
@@ -529,7 +529,7 @@ $all('[data-controle-segment]').forEach(function (b) {
           noteHtml +
         '</div>' +
         '<div class="rec-value ' + cls + '">' + g.value + ' <span style="font-size:0.75rem;font-weight:400">mg/dL</span></div>' +
-        '<button class="del-btn" data-del-glu="' + g.id + '" aria-label="Excluir registro" title="Excluir">' + trashIcon() + '</button>';
+        '<button class="del-btn" data-del-glu="' + escHtml(cleanId(g.id)) + '" aria-label="Excluir registro" title="Excluir">' + trashIcon() + '</button>';
       ul.appendChild(li);
     });
     $all('[data-del-glu]', ul).forEach(function (b) {
@@ -1070,9 +1070,9 @@ $all('[data-controle-segment]').forEach(function (b) {
           '</div>' +
           '<div class="rec-sub">' + doseLabel + ' · ' + times + startTxt + '</div>' +
         '</div>' +
-        '<button class="btn btn-small btn-secondary" data-edit-med="' + m.id + '">Editar</button>' +
+        '<button class="btn btn-small btn-secondary" data-edit-med="' + escHtml(cleanId(m.id)) + '">Editar</button>' +
         '<button class="btn btn-small btn-ghost" data-toggle-med="' + m.id + '">' + (m.active ? 'Desativar' : 'Ativar') + '</button>' +
-        '<button class="del-btn" data-del-med="' + m.id + '" aria-label="Excluir medicação" title="Excluir">' + trashIcon() + '</button>';
+        '<button class="del-btn" data-del-med="' + escHtml(cleanId(m.id)) + '" aria-label="Excluir medicação" title="Excluir">' + trashIcon() + '</button>';
       ul.appendChild(li);
     });
     $all('[data-edit-med]', ul).forEach(function (b) {
@@ -1356,7 +1356,7 @@ $all('[data-controle-segment]').forEach(function (b) {
           descHtml +
           pillsHtml +
         '</div>' +
-        '<button class="del-btn" data-del-meal="' + m.id + '" aria-label="Excluir refeição" title="Excluir">' + trashIcon() + '</button>';
+        '<button class="del-btn" data-del-meal="' + escHtml(cleanId(m.id)) + '" aria-label="Excluir refeição" title="Excluir">' + trashIcon() + '</button>';
       ul.appendChild(li);
     });
     $all('[data-del-meal]', ul).forEach(function (b) {
@@ -2024,7 +2024,7 @@ function renderDashboard() {
       state.glucose = gluList;
       state.meds = newMeds.map(sanitizeMed);
       state.doses = newDoses.map(sanitizeDose);
-      state.meals = newMeals;
+      state.meals = newMeals.map(sanitizeRecord);
       if (data.settings && typeof data.settings === 'object') {
         state.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings);
       }
