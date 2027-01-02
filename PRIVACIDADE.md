@@ -7,7 +7,7 @@ O aplicativo **GlicDiário** foi desenvolvido com foco total na privacidade do u
 
 ## 1. Coleta e Armazenamento de Dados
 O **GlicDiário** funciona **100% offline e localmente** no seu dispositivo:
-- Todos os registros de glicemia, medicações, horários de doses, refeições, carboidratos, cardápios e preferências são armazenados exclusivamente na memória interna do seu próprio aparelho (`localStorage`).
+- Todos os registros de glicemia, medicações, horários de doses, refeições, carboidratos, cardápios, fichas e sessões de treino, outros movimentos, check-ins diários e preferências são armazenados exclusivamente na memória interna do seu próprio aparelho (`localStorage`).
 - **Nenhum dado pessoal ou de saúde é enviado, coletado, armazenado ou processado em servidores externos** pelo desenvolvedor.
 
 ## 2. Compartilhamento de Informações
