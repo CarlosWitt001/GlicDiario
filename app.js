@@ -28,7 +28,7 @@
     lanche_tarde: 'Lanche da tarde', jantar: 'Jantar', ceia: 'Ceia'
   };
   var MED_TYPE_LABELS = { oral: 'Oral', insulina: 'Insulina' };
-  var DOSE_STATUS_LABELS = { taken: 'Tomada', skipped: 'Ignorada', pending: 'Pendente' };
+  var DOSE_STATUS_LABELS = { taken: 'Tomada', skipped: 'Ignorada', pending: 'Pendente' }; function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})} function validTime(v){return typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?v:''} function cleanDose(v){var n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)?n:''} function cleanUnit(v){return ['mg','g','ml','UI','un','cp','comp','gotas','mcg','%'].indexOf(v)>=0?v:''} function sanitizeMed(m){if(!m||typeof m!=='object')return m;var y=Object.assign({},m);y.dose=cleanDose(y.dose);y.unit=cleanUnit(y.unit);if(Array.isArray(y.times))y.times=y.times.map(validTime).filter(Boolean);else if(y.times!=null)y.times=[];if('scheduledTime' in y)y.scheduledTime=validTime(y.scheduledTime);return y} function sanitizeDose(d){if(!d||typeof d!=='object')return d;var y=Object.assign({},d);if('dose' in y)y.dose=cleanDose(y.dose);if('unit' in y)y.unit=cleanUnit(y.unit);if('scheduledTime' in y)y.scheduledTime=validTime(y.scheduledTime);if(Array.isArray(y.times))y.times=y.times.map(validTime).filter(Boolean);return y}
 
   // ============================================================
   //  TABELA NUTRICIONAL EMBUTIDA (por 100g ou 100ml + peso unitário)
@@ -218,8 +218,8 @@
 
   function loadAll() {
     state.glucose = load(KEYS.glucose, []);
-    state.meds = load(KEYS.meds, []);
-    state.doses = load(KEYS.doses, []);
+    state.meds = (Array.isArray(load(KEYS.meds, [])) ? load(KEYS.meds, []) : []).map(sanitizeMed);
+    state.doses = (Array.isArray(load(KEYS.doses, [])) ? load(KEYS.doses, []) : []).map(sanitizeDose);
     state.meals = load(KEYS.meals, []);
     state.settings = Object.assign({}, DEFAULT_SETTINGS, load(KEYS.settings, {}));
   }
@@ -2022,8 +2022,8 @@ function renderDashboard() {
     var gluList = newGlucose || [];
     askConfirm('Restaurar este backup substituirá os dados atuais por ' + gluList.length + ' registro(s) de glicose e ' + newMeds.length + ' medicação(ões). Continuar?', function () {
       state.glucose = gluList;
-      state.meds = newMeds;
-      state.doses = newDoses;
+      state.meds = newMeds.map(sanitizeMed);
+      state.doses = newDoses.map(sanitizeDose);
       state.meals = newMeals;
       if (data.settings && typeof data.settings === 'object') {
         state.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings);
