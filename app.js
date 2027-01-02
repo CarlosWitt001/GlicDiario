@@ -28,7 +28,7 @@
     lanche_tarde: 'Lanche da tarde', jantar: 'Jantar', ceia: 'Ceia'
   };
   var MED_TYPE_LABELS = { oral: 'Oral', insulina: 'Insulina' };
-  var DOSE_STATUS_LABELS = { taken: 'Tomada', skipped: 'Ignorada', pending: 'Pendente' }; function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})} function cleanId(v){var s=String(v==null?'':v);if(/^[A-Za-z0-9_-]{1,80}$/.test(s))return s;var h=0;for(var i=0;i<s.length;i++)h=((h<<5)-h+s.charCodeAt(i))|0;return 'id'+Math.abs(h).toString(36)+s.length} function sanitizeRecord(r){if(!r||typeof r!=='object')return r;var y=Object.assign({},r);y.id=cleanId(y.id);return y} function validTime(v){return typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?v:''} function cleanDose(v){var n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)?n:''} function cleanUnit(v){return ['mg','g','ml','UI','un','cp','comp','gotas','mcg','%'].indexOf(v)>=0?v:''} function sanitizeMed(m){if(!m||typeof m!=='object')return m;var y=Object.assign({},m);y.id=cleanId(y.id);y.dose=cleanDose(y.dose);y.unit=cleanUnit(y.unit);if(Array.isArray(y.times))y.times=y.times.map(validTime).filter(Boolean);else if(y.times!=null)y.times=[];if('scheduledTime' in y)y.scheduledTime=validTime(y.scheduledTime);return y} function sanitizeDose(d){if(!d||typeof d!=='object')return d;var y=Object.assign({},d);y.id=cleanId(y.id);if('medId' in y)y.medId=cleanId(y.medId);if('dose' in y)y.dose=cleanDose(y.dose);if('unit' in y)y.unit=cleanUnit(y.unit);if('scheduledTime' in y)y.scheduledTime=validTime(y.scheduledTime);if(Array.isArray(y.times))y.times=y.times.map(validTime).filter(Boolean);return y}
+  var DOSE_STATUS_LABELS = { taken: 'Tomada', skipped: 'Ignorada', pending: 'Pendente' }; function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})} function cleanId(v){var s=String(v==null?'':v);if(/^[A-Za-z0-9_-]{1,80}$/.test(s))return s;var h=0;for(var i=0;i<s.length;i++)h=((h<<5)-h+s.charCodeAt(i))|0;return 'id'+Math.abs(h).toString(36)+s.length} function cleanDate(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v))?v:''} function cleanText(v,max){return typeof v==='string'?v.replace(/[<>]/g,'').slice(0,max||200):''} function cleanNum(v){var n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)?n:''} function sanitizeRecord(r){if(!r||typeof r!=='object')return r;var y=Object.assign({},r);y.id=cleanId(y.id);['value','carbs','totalCarbs','calories','protein','grams','qty','quantity','weight'].forEach(function(f){if(f in y)y[f]=cleanNum(y[f])});['date','startDate'].forEach(function(f){if(f in y)y[f]=cleanDate(y[f])});['time','scheduledTime'].forEach(function(f){if(f in y)y[f]=validTime(y[f])});['name','note','type','tag','moment','mealType','status','unit'].forEach(function(f){if(f in y)y[f]=cleanText(y[f],200)});if(Array.isArray(y.items))y.items=y.items.slice(0,100).map(function(it){if(!it||typeof it!=='object')return it;var z=Object.assign({},it);['name','food','label'].forEach(function(f){if(f in z)z[f]=cleanText(z[f],200)});['carbs','calories','protein','grams','qty','quantity','weight'].forEach(function(f){if(f in z)z[f]=cleanNum(z[f])});return z});return y} function sanitizeSettings(s){var out=Object.assign({},DEFAULT_SETTINGS);if(s&&typeof s==='object')Object.keys(DEFAULT_SETTINGS).forEach(function(k){if(k in s)out[k]=typeof DEFAULT_SETTINGS[k]==='number'?(cleanNum(s[k])==='' ? DEFAULT_SETTINGS[k] : cleanNum(s[k])):typeof DEFAULT_SETTINGS[k]==='boolean'?!!s[k]:cleanText(s[k],100)});return out} function validTime(v){return typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?v:''} function cleanDose(v){var n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)?n:''} function cleanUnit(v){return ['mg','g','ml','UI','un','cp','comp','gotas','mcg','%'].indexOf(v)>=0?v:''} function sanitizeMed(m){if(!m||typeof m!=='object')return m;var y=Object.assign({},m);y.id=cleanId(y.id);y.name=cleanText(y.name,200);y.type=MED_TYPE_LABELS[y.type]?y.type:'oral';y.startDate=cleanDate(y.startDate);y.active=y.active!==false;y.dose=cleanDose(y.dose);y.unit=cleanUnit(y.unit);if(Array.isArray(y.times))y.times=y.times.map(validTime).filter(Boolean);else if(y.times!=null)y.times=[];if('scheduledTime' in y)y.scheduledTime=validTime(y.scheduledTime);return y} function sanitizeDose(d){if(!d||typeof d!=='object')return d;var y=Object.assign({},d);y.id=cleanId(y.id);if('medId' in y)y.medId=cleanId(y.medId);if('dose' in y)y.dose=cleanDose(y.dose);if('unit' in y)y.unit=cleanUnit(y.unit);if('scheduledTime' in y)y.scheduledTime=validTime(y.scheduledTime);if(Array.isArray(y.times))y.times=y.times.map(validTime).filter(Boolean);return y}
 
   // ============================================================
   //  TABELA NUTRICIONAL EMBUTIDA (por 100g ou 100ml + peso unitário)
@@ -221,7 +221,7 @@
     state.meds = (Array.isArray(load(KEYS.meds, [])) ? load(KEYS.meds, []) : []).map(sanitizeMed);
     state.doses = (Array.isArray(load(KEYS.doses, [])) ? load(KEYS.doses, []) : []).map(sanitizeDose);
     state.meals = (Array.isArray(load(KEYS.meals, [])) ? load(KEYS.meals, []) : []).map(sanitizeRecord);
-    state.settings = Object.assign({}, DEFAULT_SETTINGS, load(KEYS.settings, {}));
+    state.settings = sanitizeSettings(load(KEYS.settings, {}));
   }
   function saveAll() {
     save(KEYS.glucose, state.glucose);
@@ -1071,7 +1071,7 @@ $all('[data-controle-segment]').forEach(function (b) {
           '<div class="rec-sub">' + doseLabel + ' · ' + times + startTxt + '</div>' +
         '</div>' +
         '<button class="btn btn-small btn-secondary" data-edit-med="' + escHtml(cleanId(m.id)) + '">Editar</button>' +
-        '<button class="btn btn-small btn-ghost" data-toggle-med="' + m.id + '">' + (m.active ? 'Desativar' : 'Ativar') + '</button>' +
+        '<button class="btn btn-small btn-ghost" data-toggle-med="' + escHtml(cleanId(m.id)) + '">' + (m.active ? 'Desativar' : 'Ativar') + '</button>' +
         '<button class="del-btn" data-del-med="' + escHtml(cleanId(m.id)) + '" aria-label="Excluir medicação" title="Excluir">' + trashIcon() + '</button>';
       ul.appendChild(li);
     });
@@ -2021,7 +2021,7 @@ function renderDashboard() {
 
     var gluList = newGlucose || [];
     askConfirm('Restaurar este backup substituirá os dados atuais por ' + gluList.length + ' registro(s) de glicose e ' + newMeds.length + ' medicação(ões). Continuar?', function () {
-      state.glucose = gluList;
+      state.glucose = gluList.map(sanitizeRecord);
       state.meds = newMeds.map(sanitizeMed);
       state.doses = newDoses.map(sanitizeDose);
       state.meals = newMeals.map(sanitizeRecord);
