@@ -5,12 +5,12 @@
    ============================================================ */
 'use strict';
 
-var CACHE_VERSION = 'glicdiario-v1';
+var CACHE_VERSION = 'glicdiario-v2-movimento';
 var APP_SHELL = [
   './',
   './index.html',
   './styles.css',
-  './app.js',
+  './app.js','./movimento.css','./movimento.js','./movimento-execucao.js','./movimento-integracao.js',
   './manifest.json',
   './icons/icon.svg',
   './icons/icon-192.png',
