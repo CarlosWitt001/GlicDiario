@@ -12,7 +12,7 @@ function uid(){return 'mv'+Date.now().toString(36)+Math.random().toString(36).sl
 function load(k,f){try{var v=JSON.parse(localStorage.getItem(k));return v==null?f:v}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function fmtDate(iso){if(!iso)return'';var p=String(iso).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:iso}
+function fmtDate(iso){var s=String(iso||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return'';var p=s.split('-');return p[2]+'/'+p[1]+'/'+p[0]}
 function fmtClock(sec){sec=Math.max(0,Math.round(sec||0));var h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
 function num(v){var n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)?n:null}
 function templates(){return load(K.templates,[])}
